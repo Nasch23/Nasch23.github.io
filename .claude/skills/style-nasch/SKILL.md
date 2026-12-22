@@ -38,7 +38,7 @@ texte crème, et l'ambre comme une source de lumière. Calme et chaleureux, jama
 
 **Sèche : Nunito** (choix de Nasch : la police à chasse fixe y était pénible à lire)
 - `'Nunito', ui-rounded, system-ui, sans-serif`. Pas de majuscules forcées, pas de `//`.
-- Titre 22px/800, titre de carte 16px/800, texte 15-16px, détails 13px. Rien sous 12px.
+- Titre 25px/800, titre de section 18px/800, texte 16-17px, détails 14px. Rien sous 12px.
 - `letter-spacing` : au plus `-.01em`, sur les titres et grands chiffres.
 - Chiffres alignés : `font-variant-numeric: tabular-nums`.
 
@@ -63,32 +63,24 @@ texte crème, et l'ambre comme une source de lumière. Calme et chaleureux, jama
 **Vitrine (page d'accueil)** : tout est permis. GIF plein écran, particules, machine à écrire,
 curseur en croix, musique lancée après un clic.
 
-**Appli (Sèche)** : même palette, mais une police plus douce : la lecture passe d'abord.
-- Pas de GIF, de son, de particules ni de curseur personnalisé.
-- Lueur réservée à l'essentiel : anneau de progression, onglet actif, bouton principal.
+**Appli (Sèche) : « Crépuscule »** (choix de Nasch : plus lofi, sans néon ni boutons en rectangles arrondis)
+- **Mat** : aucune lueur, aucun `box-shadow`, aucun flou. Les règles de lumière ci-dessus ne valent que pour l'accueil.
+- **Paysage** en SVG dans l'en-tête de chaque écran : ciel prune vers orange, soleil, toits, poteau et fils. Grain léger.
+- **Pas de cadres** : les sections sont séparées par l'espace et un titre orange, pas par des boîtes.
+- **Bouton principal** : pilule terre cuite, un seul par section. **Bouton secondaire** : texte souligné, sans fond.
+- **Progression** : un soleil qui se remplit pour les protéines et les calories, une barre pour le reste.
+- **Champs** : fond brun, trait en bas seulement. **Notes** : trait terre cuite à gauche.
+- Pas de GIF, de son, de particules, d'animation en boucle ni de curseur personnalisé.
 - Zones tactiles d'au moins 44 px. Champs à 16 px minimum, sinon iOS zoome.
-- Hors ligne d'abord : aucune ressource externe. La police est servie depuis le dépôt et ajoutée
-  au cache de `seche/sw.js`, pas chargée depuis Google Fonts.
+- Hors ligne d'abord : aucune ressource externe. Police servie depuis le dépôt et présente dans `seche/sw.js`.
 
-### Extension de palette pour l'appli
+### Palette de Sèche
 
-Ces valeurs ne viennent pas du site : elles le prolongent pour les cartes et les graphiques.
+Les variables en tête de `seche/index.html` font foi : `--bg` brun, `--terra` boutons, `--amber` titres et protéines,
+`--cream` calories, `--gluc` vert d'eau, `--lip` corail (sert aussi aux erreurs), `--dim` texte discret.
 
-```css
-:root{
-  --bg:#0a0500; --card:#1a1008; --card2:#251709; --line:#3a2612;
-  --txt:#fde8c0; --dim:#c49a68;
-  --prot:#f59e0b;  /* donnée principale */
-  --kcal:#fde68a;
-  --gluc:#7fb3a6;  /* vert d'eau */
-  --lip:#e8705a;   /* corail, sert aussi aux erreurs */
-}
-```
-
-- `--dim` est plus clair que le `#a3794a` du site, trop juste en petit texte sur une carte (4,5 à 4,8).
 - Une macro garde la même couleur dans tous les écrans, toujours avec son nom écrit à côté.
-- En changeant le fond, mettre à jour `theme-color` dans `seche/index.html`, ainsi que
-  `background_color`, `theme_color` et les icônes de `seche/manifest.json`.
+- En changeant le haut du ciel, mettre à jour `theme-color` dans `seche/index.html` et `theme_color` dans `seche/manifest.json`.
 
 ## Avant de terminer
 
