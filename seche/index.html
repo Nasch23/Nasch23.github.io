@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0e1116">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Sèche">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.json">
+<title>Suivi Sèche</title>
+<style>
+  :root{
+    --bg:#0e1116; --card:#171b23; --card2:#1f242e; --line:#2a303c;
+    --txt:#eef1f6; --dim:#8b94a5;
+    --prot:#5fd3a0; --kcal:#f0a63c; --gluc:#6aa6ff; --lip:#e86a8a;
+    --safe-b: env(safe-area-inset-bottom, 0px);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;background:var(--bg);color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    padding-bottom:calc(78px + var(--safe-b));}
+  header{position:sticky;top:0;z-index:5;background:rgba(14,17,22,.93);
+    backdrop-filter:blur(12px);padding:14px 16px 10px;border-bottom:1px solid var(--line);
+    display:flex;align-items:center;justify-content:space-between;gap:10px}
+  h1{font-size:19px;margin:0;font-weight:650;letter-spacing:-.2px}
+  .sub{font-size:12px;color:var(--dim);margin-top:2px}
+  main{padding:16px;max-width:560px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:14px}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  button{font:inherit;color:inherit;background:none;border:none;cursor:pointer}
+  .btn{background:var(--card2);border:1px solid var(--line);border-radius:11px;padding:9px 14px;font-size:14px}
+  .btn.primary{background:var(--prot);color:#06130d;border-color:var(--prot);font-weight:650}
+  .btn.wide{width:100%;text-align:center;padding:13px}
+  .btn:disabled{opacity:.45}
+  .nav{display:flex;gap:6px;align-items:center}
+  .nav button{min-width:34px;height:34px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-size:16px}
+  #syncdot{font-size:16px;line-height:1}
+  .rings{display:flex;gap:14px;justify-content:center;margin:4px 0 14px}
+  .ring{text-align:center;flex:1}
+  .ring svg{display:block;margin:0 auto}
+  .ring .lbl{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px;margin-top:4px}
+  .ring .goal{font-size:11px;color:var(--dim)}
+  .bar{margin-top:12px}
+  .bar .t{display:flex;justify-content:space-between;font-size:12px;color:var(--dim);margin-bottom:5px}
+  .track{height:7px;background:var(--card2);border-radius:99px;overflow:hidden}
+  .fill{height:100%;border-radius:99px;transition:width .35s}
+  .meal{border-top:1px solid var(--line);padding:11px 0;display:flex;gap:10px;align-items:flex-start}
+  .meal:first-child{border-top:none}
+  .tag{font-size:10px;padding:3px 7px;border-radius:7px;background:var(--card2);color:var(--dim);
+    text-transform:uppercase;letter-spacing:.5px;white-space:nowrap;margin-top:2px}
+  .meal .d{flex:1;min-width:0}
+  .meal .n{font-size:14px;line-height:1.35}
+  .meal .m{font-size:12px;color:var(--dim);margin-top:3px}
+  .del{color:var(--dim);font-size:18px;padding:0 4px;line-height:1}
+  .empty{color:var(--dim);font-size:13px;text-align:center;padding:18px 0}
+  label{display:block;font-size:12px;color:var(--dim);margin:12px 0 5px}
+  input,select,textarea{width:100%;background:var(--card2);border:1px solid var(--line);
+    border-radius:11px;padding:11px 12px;color:var(--txt);font:inherit;font-size:15px}
+  textarea{resize:vertical;min-height:62px}
+  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  dialog{border:none;background:var(--card);color:var(--txt);border-radius:18px;padding:18px;
+    width:min(94vw,440px);max-height:88vh}
+  dialog::backdrop{background:rgba(0,0,0,.6)}
+  nav.tabs{position:fixed;bottom:0;left:0;right:0;background:rgba(23,27,35,.96);
+    backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;
+    padding:8px 8px calc(8px + var(--safe-b));z-index:10}
+  nav.tabs button{flex:1;padding:7px 0;font-size:11px;color:var(--dim);border-radius:12px}
+  nav.tabs button .i{display:block;font-size:19px;margin-bottom:2px}
+  nav.tabs button.on{color:var(--prot)}
+  .big{font-size:34px;font-weight:700;letter-spacing:-1px}
+  .delta{font-size:13px;padding:3px 8px;border-radius:8px;background:var(--card2)}
+  .dn{color:var(--prot)} .up{color:var(--lip)}
+  .wrow{display:flex;justify-content:space-between;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+  .hint{font-size:12px;color:var(--dim);line-height:1.5}
+  .copy{font-size:12px;color:var(--dim);word-break:break-all;background:var(--card2);
+    padding:10px;border-radius:10px;margin-top:8px;font-family:ui-monospace,monospace}
+  .warn{font-size:12px;line-height:1.5;background:#2a1f16;border:1px solid #4a3418;
+    color:#e8c48a;padding:11px;border-radius:11px;margin-top:10px}
+  .hide{display:none}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1 id="ttl">Aujourd'hui</h1>
+    <div class="sub" id="sub"></div>
+  </div>
+  <div class="nav" id="hnav"></div>
+</header>
+
+<main>
+  <!-- ========== JOUR ========== -->
+  <section id="v-jour">
+    <div class="card">
+      <div class="rings">
+        <div class="ring">
+          <svg width="92" height="92" viewBox="0 0 92 92">
+            <circle cx="46" cy="46" r="38" fill="none" stroke="#242a35" stroke-width="9"/>
+            <circle id="r-prot" cx="46" cy="46" r="38" fill="none" stroke="#5fd3a0" stroke-width="9"
+              stroke-linecap="round" transform="rotate(-90 46 46)" stroke-dasharray="239" stroke-dashoffset="239"/>
+            <text id="t-prot" x="46" y="52" text-anchor="middle" fill="#eef1f6" font-size="19" font-weight="700">0</text>
+          </svg>
+          <div class="lbl">Protéines</div>
+          <div class="goal" id="g-prot"></div>
+        </div>
+        <div class="ring">
+          <svg width="92" height="92" viewBox="0 0 92 92">
+            <circle cx="46" cy="46" r="38" fill="none" stroke="#242a35" stroke-width="9"/>
+            <circle id="r-kcal" cx="46" cy="46" r="38" fill="none" stroke="#f0a63c" stroke-width="9"
+              stroke-linecap="round" transform="rotate(-90 46 46)" stroke-dasharray="239" stroke-dashoffset="239"/>
+            <text id="t-kcal" x="46" y="52" text-anchor="middle" fill="#eef1f6" font-size="17" font-weight="700">0</text>
+          </svg>
+          <div class="lbl">Calories</div>
+          <div class="goal" id="g-kcal"></div>
+        </div>
+      </div>
+      <div class="bar">
+        <div class="t"><span>Glucides</span><span id="n-gluc">0 g</span></div>
+        <div class="track"><div class="fill" id="b-gluc" style="background:var(--gluc);width:0%"></div></div>
+      </div>
+      <div class="bar">
+        <div class="t"><span>Lipides</span><span id="n-lip">0 g</span></div>
+        <div class="track"><div class="fill" id="b-lip" style="background:var(--lip);width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="card" id="meals"></div>
+    <button class="btn primary wide" onclick="openMeal()">+ Ajouter un repas</button>
+    <div style="height:10px"></div>
+    <button class="btn wide" onclick="openPaste()">Coller une ligne de Claude</button>
+  </section>
+
+  <!-- ========== POIDS ========== -->
+  <section id="v-poids" class="hide">
+    <div class="card">
+      <div class="row">
+        <div>
+          <div class="big" id="w-now">—</div>
+          <div class="sub" id="w-when">aucune pesée</div>
+        </div>
+        <div class="delta" id="w-delta">—</div>
+      </div>
+      <label>Pesée du matin (kg)</label>
+      <div class="row" style="gap:8px">
+        <input id="w-in" type="number" step="0.1" inputmode="decimal" placeholder="79.8">
+        <button class="btn primary" onclick="saveWeight()">OK</button>
+      </div>
+      <div class="hint" style="margin-top:10px">À jeun, le matin, après être allé aux toilettes. C'est la moyenne sur la semaine qui compte, pas le chiffre du jour.</div>
+    </div>
+    <div class="card">
+      <div class="sub" style="margin-bottom:10px">30 derniers jours</div>
+      <svg id="chart" width="100%" height="150" viewBox="0 0 320 150" preserveAspectRatio="none"></svg>
+    </div>
+    <div class="card" id="w-list"></div>
+  </section>
+
+  <!-- ========== STATS ========== -->
+  <section id="v-stats" class="hide">
+    <div class="card">
+      <div class="sub" style="margin-bottom:8px">Moyennes des 7 derniers jours</div>
+      <div class="grid2" id="avg"></div>
+    </div>
+    <div class="card">
+      <div class="sub" style="margin-bottom:4px">Semaine par semaine</div>
+      <div id="weeks"></div>
+    </div>
+    <div class="card">
+      <div class="sub" style="margin-bottom:4px">Mois par mois</div>
+      <div id="months"></div>
+    </div>
+    <div class="card">
+      <div class="sub" style="margin-bottom:4px">Année par année</div>
+      <div id="years"></div>
+    </div>
+  </section>
+
+  <!-- ========== REGLAGES ========== -->
+  <section id="v-set" class="hide">
+    <div class="card">
+      <div class="sub">Objectifs du jour</div>
+      <label>Protéines (g)</label><input id="s-prot" type="number" inputmode="numeric">
+      <label>Calories (kcal)</label><input id="s-kcal" type="number" inputmode="numeric">
+      <label>Repère glucides (g)</label><input id="s-gluc" type="number" inputmode="numeric">
+      <label>Repère lipides (g)</label><input id="s-lip" type="number" inputmode="numeric">
+      <div style="height:14px"></div>
+      <button class="btn primary wide" onclick="saveGoals()">Enregistrer</button>
+    </div>
+
+    <div class="card">
+      <div class="sub">Synchronisation GitHub</div>
+      <div class="hint" style="margin:8px 0">Tes données sont copiées dans un fichier JSON de ton repo, pour les retrouver sur tes autres appareils.</div>
+      <label>Repo de données (owner/repo)</label>
+      <input id="gh-repo" placeholder="Nasch23/seche-data" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <label>Chemin du fichier</label>
+      <input id="gh-path" placeholder="data.json" autocapitalize="off" autocorrect="off" spellcheck="false">
+      <label>Jeton d'accès (fine-grained)</label>
+      <input id="gh-token" type="password" placeholder="github_pat_..." autocapitalize="off" autocorrect="off" spellcheck="false">
+      <div class="warn">Le jeton reste dans ce navigateur, il n'est jamais envoyé sur GitHub ni écrit dans le code. Donne-lui accès à ce seul repo, permission « Contents : Read and write », rien d'autre.</div>
+      <div style="height:12px"></div>
+      <button class="btn primary wide" onclick="saveGh()">Enregistrer et synchroniser</button>
+      <div style="height:8px"></div>
+      <button class="btn wide" onclick="syncNow(true)">Synchroniser maintenant</button>
+      <div style="height:8px"></div>
+      <button class="btn wide" onclick="clearGh()">Oublier le jeton sur cet appareil</button>
+      <div class="hint" id="gh-status" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <div class="sub">Sauvegarde manuelle</div>
+      <div class="hint" style="margin:8px 0">Utile même avec la synchro, pour avoir une copie chez toi.</div>
+      <button class="btn wide" onclick="exportData()">Exporter en fichier</button>
+      <div style="height:8px"></div>
+      <button class="btn wide" onclick="importData()">Importer une sauvegarde</button>
+    </div>
+
+    <div class="card">
+      <div class="sub">Format des lignes de Claude</div>
+      <div class="copy">midi | sandwich thon-œuf + Ipro | 620 kcal | 48 p | 62 g | 18 l</div>
+      <div class="hint" style="margin-top:8px">Tu peux en coller plusieurs d'un coup, une par ligne.</div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button data-v="jour" class="on"><span class="i">◎</span>Jour</button>
+  <button data-v="poids"><span class="i">⚖</span>Poids</button>
+  <button data-v="stats"><span class="i">▦</span>Suivi</button>
+  <button data-v="set"><span class="i">⚙</span>Réglages</button>
+</nav>
+
+<dialog id="dlg-meal">
+  <div class="row"><strong>Ajouter</strong><button class="del" onclick="document.getElementById('dlg-meal').close()">✕</button></div>
+  <label>Moment</label>
+  <select id="f-moment">
+    <option value="matin">Matin</option><option value="midi">Midi</option>
+    <option value="soir">Soir</option><option value="snack">Entre les repas</option>
+  </select>
+  <label>Quoi (description courte)</label>
+  <textarea id="f-desc" placeholder="spätzle + lardons, boîte de thon"></textarea>
+  <div class="grid4">
+    <div><label>kcal</label><input id="f-kcal" type="number" inputmode="numeric"></div>
+    <div><label>prot</label><input id="f-prot" type="number" inputmode="numeric"></div>
+    <div><label>gluc</label><input id="f-gluc" type="number" inputmode="numeric"></div>
+    <div><label>lip</label><input id="f-lip" type="number" inputmode="numeric"></div>
+  </div>
+  <div style="height:16px"></div>
+  <button class="btn primary wide" onclick="saveMeal()">Ajouter</button>
+</dialog>
+
+<dialog id="dlg-paste">
+  <div class="row"><strong>Coller</strong><button class="del" onclick="document.getElementById('dlg-paste').close()">✕</button></div>
+  <label>Une ligne par repas</label>
+  <textarea id="f-paste" style="min-height:130px" placeholder="midi | sandwich thon-œuf + Ipro | 620 kcal | 48 p | 62 g | 18 l"></textarea>
+  <div style="height:14px"></div>
+  <button class="btn primary wide" onclick="parsePaste()">Ajouter au jour</button>
+</dialog>
+
+<script>
+const KEY='seche-v1', GHKEY='seche-gh';
+const DEF={goals:{prot:160,kcal:2100,gluc:220,lip:65},weights:{},days:{},deleted:[]};
+let S=load(), view='jour', cur=today(), ghSha=null, syncTimer=null, syncing=false;
+
+function load(){try{return Object.assign({},JSON.parse(JSON.stringify(DEF)),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){return JSON.parse(JSON.stringify(DEF))}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Stockage indisponible')}queueSync()}
+function today(){return iso(new Date())}
+function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function shift(s,n){const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)}
+function pretty(s){const d=new Date(s+'T12:00');
+  if(s===today())return "Aujourd'hui";
+  if(s===shift(today(),-1))return 'Hier';
+  return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});}
+function num(v){const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?0:n}
+function sum(a,k){return a.reduce((x,m)=>x+(m[k]||0),0)}
+function esc(s){return String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
+
+/* ---------- navigation ---------- */
+document.querySelectorAll('nav.tabs button').forEach(b=>b.onclick=()=>{
+  view=b.dataset.v;
+  document.querySelectorAll('nav.tabs button').forEach(x=>x.classList.toggle('on',x===b));
+  ['jour','poids','stats','set'].forEach(v=>document.getElementById('v-'+v).classList.toggle('hide',v!==view));
+  render();
+});
+
+function render(){
+  const H=document.getElementById('hnav');
+  H.innerHTML='<span id="syncdot" title="synchro"></span>';
+  if(view==='jour'){
+    document.getElementById('ttl').textContent=pretty(cur);
+    document.getElementById('sub').textContent=new Date(cur+'T12:00').toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'});
+    H.innerHTML+='<button id="pv">‹</button><button id="nx">›</button>';
+    document.getElementById('pv').onclick=()=>{cur=shift(cur,-1);render()};
+    document.getElementById('nx').onclick=()=>{if(cur<today()){cur=shift(cur,1);render()}};
+    renderDay();
+  }
+  if(view==='poids'){document.getElementById('ttl').textContent='Poids';document.getElementById('sub').textContent='pesée du matin';renderWeight();}
+  if(view==='stats'){document.getElementById('ttl').textContent='Suivi';document.getElementById('sub').textContent='moyennes et tendance';renderStats();}
+  if(view==='set'){document.getElementById('ttl').textContent='Réglages';document.getElementById('sub').textContent='objectifs, synchro, sauvegarde';
+    document.getElementById('s-prot').value=S.goals.prot;document.getElementById('s-kcal').value=S.goals.kcal;
+    document.getElementById('s-gluc').value=S.goals.gluc;document.getElementById('s-lip').value=S.goals.lip;
+    const c=ghCfg();
+    document.getElementById('gh-repo').value=c.repo||'';
+    document.getElementById('gh-path').value=c.path||'';
+    document.getElementById('gh-token').value=c.token?'••••••••••••':'';
+  }
+  paintDot();
+}
+
+function ringSet(el,txt,val,goal){
+  const C=2*Math.PI*38, p=Math.min(goal>0?val/goal:0,1);
+  document.getElementById(el).style.strokeDashoffset=C*(1-p);
+  document.getElementById(txt).textContent=Math.round(val);
+}
+function renderDay(){
+  const list=S.days[cur]||[];
+  const p=sum(list,'prot'),k=sum(list,'kcal'),g=sum(list,'gluc'),l=sum(list,'lip');
+  ringSet('r-prot','t-prot',p,S.goals.prot);
+  ringSet('r-kcal','t-kcal',k,S.goals.kcal);
+  document.getElementById('g-prot').textContent=Math.round(p)+' / '+S.goals.prot+' g';
+  document.getElementById('g-kcal').textContent=Math.round(k)+' / '+S.goals.kcal;
+  document.getElementById('n-gluc').textContent=Math.round(g)+' g';
+  document.getElementById('n-lip').textContent=Math.round(l)+' g';
+  document.getElementById('b-gluc').style.width=Math.min(g/S.goals.gluc*100,100)+'%';
+  document.getElementById('b-lip').style.width=Math.min(l/S.goals.lip*100,100)+'%';
+  const order={matin:0,midi:1,soir:2,snack:3}, box=document.getElementById('meals');
+  if(!list.length){box.innerHTML='<div class="empty">Rien noté pour ce jour</div>';return}
+  box.innerHTML=list.slice().sort((a,b)=>order[a.moment]-order[b.moment]).map(m=>
+    '<div class="meal"><span class="tag">'+(m.moment==='snack'?'extra':m.moment)+'</span>'+
+    '<div class="d"><div class="n">'+esc(m.desc||'—')+'</div>'+
+    '<div class="m">'+Math.round(m.kcal)+' kcal · '+Math.round(m.prot)+' g prot · '+Math.round(m.gluc)+' g gluc · '+Math.round(m.lip)+' g lip</div></div>'+
+    '<button class="del" onclick="delMeal(\''+m.id+'\')">✕</button></div>').join('');
+}
+
+/* ---------- repas ---------- */
+function openMeal(){
+  const h=new Date().getHours();
+  document.getElementById('f-moment').value=h<11?'matin':h<16?'midi':h<22?'soir':'snack';
+  document.getElementById('f-desc').value='';
+  ['f-kcal','f-prot','f-gluc','f-lip'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('dlg-meal').showModal();
+}
+function saveMeal(){
+  (S.days[cur]=S.days[cur]||[]).push({id:uid(),moment:document.getElementById('f-moment').value,
+    desc:document.getElementById('f-desc').value.trim(),
+    kcal:num(document.getElementById('f-kcal').value),prot:num(document.getElementById('f-prot').value),
+    gluc:num(document.getElementById('f-gluc').value),lip:num(document.getElementById('f-lip').value)});
+  save();document.getElementById('dlg-meal').close();renderDay();
+}
+function delMeal(id){S.days[cur]=(S.days[cur]||[]).filter(m=>m.id!==id);
+  S.deleted=S.deleted||[];if(S.deleted.indexOf(id)===-1)S.deleted.push(id);
+  if(S.deleted.length>800)S.deleted=S.deleted.slice(-800);
+  save();renderDay()}
+function openPaste(){document.getElementById('f-paste').value='';document.getElementById('dlg-paste').showModal()}
+function parsePaste(){
+  let n=0;
+  document.getElementById('f-paste').value.split('\n').forEach(line=>{
+    if(!line.trim())return;
+    const p=line.split('|').map(s=>s.trim());
+    if(p.length<3)return;
+    const mo=(p[0].toLowerCase().match(/matin|midi|soir|snack|extra/)||['snack'])[0];
+    const pick=re=>{const m=line.match(re);return m?num(m[1]):0};
+    (S.days[cur]=S.days[cur]||[]).push({id:uid(),moment:mo==='extra'?'snack':mo,desc:p[1],
+      kcal:pick(/([\d.,]+)\s*k?cal/i),prot:pick(/([\d.,]+)\s*(?:g\s*)?p\b/i),
+      gluc:pick(/([\d.,]+)\s*(?:g\s*)?g\b/i),lip:pick(/([\d.,]+)\s*(?:g\s*)?l\b/i)});
+    n++;
+  });
+  if(!n){alert('Aucune ligne reconnue. Format : moment | description | 620 kcal | 48 p | 62 g | 18 l');return}
+  save();document.getElementById('dlg-paste').close();renderDay();
+}
+
+/* ---------- poids ---------- */
+function saveWeight(){
+  const v=num(document.getElementById('w-in').value); if(!v)return;
+  S.weights[today()]=v; save(); document.getElementById('w-in').value=''; renderWeight();
+}
+function renderWeight(){
+  const ks=Object.keys(S.weights).sort();
+  if(!ks.length){document.getElementById('w-list').innerHTML='<div class="empty">Aucune pesée</div>';
+    document.getElementById('chart').innerHTML='';
+    document.getElementById('w-now').textContent='—';return}
+  const last=ks[ks.length-1];
+  document.getElementById('w-now').textContent=S.weights[last].toFixed(1)+' kg';
+  document.getElementById('w-when').textContent=pretty(last).toLowerCase();
+  const a=avgRange(ks,0,7), b=avgRange(ks,7,14), d=document.getElementById('w-delta');
+  if(a!==null&&b!==null){const diff=a-b;
+    d.textContent=(diff>0?'+':'')+diff.toFixed(2)+' kg / sem';
+    d.className='delta '+(diff<0?'dn':diff>0?'up':'');
+  }else{d.textContent='—';d.className='delta'}
+  const recent=ks.slice(-30), vals=recent.map(k=>S.weights[k]);
+  const mn=Math.min.apply(null,vals)-.4, mx=Math.max.apply(null,vals)+.4, rg=Math.max(mx-mn,.8);
+  const pts=recent.map((k,i)=>{
+    const x=recent.length===1?160:i/(recent.length-1)*300+10;
+    return [x,140-((S.weights[k]-mn)/rg)*125];});
+  document.getElementById('chart').innerHTML=
+    '<polyline points="'+pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')+'" fill="none" stroke="#5fd3a0" stroke-width="2.5" stroke-linejoin="round"/>'+
+    pts.map(p=>'<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="2.6" fill="#5fd3a0"/>').join('');
+  document.getElementById('w-list').innerHTML=ks.slice(-12).reverse().map(k=>
+    '<div class="wrow"><span>'+pretty(k)+'</span><span>'+S.weights[k].toFixed(1)+' kg</span></div>').join('');
+}
+function avgRange(ks,from,to){
+  const l1=shift(today(),-from), l0=shift(today(),-to);
+  const v=ks.filter(k=>k>l0&&k<=l1).map(k=>S.weights[k]);
+  return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;
+}
+
+/* ---------- stats ---------- */
+function dayTot(k){const l=S.days[k]||[];return{kcal:sum(l,'kcal'),prot:sum(l,'prot'),gluc:sum(l,'gluc'),lip:sum(l,'lip')}}
+function renderStats(){
+  const ks=Object.keys(S.days).filter(k=>(S.days[k]||[]).length).sort();
+  const last7=ks.filter(k=>k>shift(today(),-7)), m=last7.map(dayTot);
+  const A=f=>last7.length?Math.round(m.reduce((a,x)=>a+x[f],0)/last7.length):0;
+  document.getElementById('avg').innerHTML=
+    cell('Calories / jour',A('kcal'),'#f0a63c')+cell('Protéines / jour',A('prot')+' g','#5fd3a0')+
+    cell('Glucides / jour',A('gluc')+' g','#6aa6ff')+cell('Lipides / jour',A('lip')+' g','#e86a8a');
+  document.getElementById('weeks').innerHTML=group(ks,k=>{
+    const d=new Date(k+'T12:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d);},
+    s=>'sem. du '+new Date(s+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))
+    ||'<div class="empty">Pas encore de données</div>';
+  document.getElementById('months').innerHTML=group(ks,k=>k.slice(0,7),
+    s=>new Date(s+'-01T12:00').toLocaleDateString('fr-FR',{month:'long',year:'numeric'}))
+    ||'<div class="empty">Pas encore de données</div>';
+  document.getElementById('years').innerHTML=group(ks,k=>k.slice(0,4),s=>s)
+    ||'<div class="empty">Pas encore de données</div>';
+}
+function cell(l,v,c){return '<div style="background:var(--card2);border-radius:12px;padding:12px">'+
+  '<div style="font-size:11px;color:var(--dim)">'+l+'</div>'+
+  '<div style="font-size:20px;font-weight:700;color:'+c+';margin-top:3px">'+v+'</div></div>'}
+function group(ks,keyf,labf){
+  const g={};ks.forEach(k=>{const kk=keyf(k);(g[kk]=g[kk]||[]).push(k)});
+  return Object.keys(g).sort().reverse().slice(0,12).map(gk=>{
+    const d=g[gk].map(dayTot), n=d.length, av=f=>Math.round(d.reduce((a,x)=>a+x[f],0)/n);
+    const w=g[gk].map(k=>S.weights[k]).filter(Boolean);
+    const wa=w.length?(w.reduce((a,b)=>a+b,0)/w.length).toFixed(1)+' kg':'—';
+    return '<div class="wrow" style="display:block">'+
+      '<div class="row"><strong style="font-size:14px">'+labf(gk)+'</strong><span class="sub">'+wa+'</span></div>'+
+      '<div style="font-size:12px;color:var(--dim);margin-top:4px">'+
+      av('kcal')+' kcal · '+av('prot')+' g prot · '+av('gluc')+' g gluc · '+av('lip')+
+      ' g lip <span style="opacity:.6">('+n+' j)</span></div></div>';
+  }).join('');
+}
+
+/* ---------- réglages ---------- */
+function saveGoals(){
+  S.goals={prot:num(document.getElementById('s-prot').value)||160,
+           kcal:num(document.getElementById('s-kcal').value)||2100,
+           gluc:num(document.getElementById('s-gluc').value)||220,
+           lip:num(document.getElementById('s-lip').value)||65};
+  save();alert('Objectifs enregistrés');
+}
+function exportData(){
+  const b=new Blob([JSON.stringify(S,null,2)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download='seche-'+today()+'.json';a.click();
+}
+function importData(){
+  const i=document.createElement('input');i.type='file';i.accept='.json,application/json';
+  i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();
+    r.onload=()=>{try{S=merge(S,JSON.parse(r.result));save();render();alert('Importé')}
+      catch(e){alert('Fichier illisible')}};r.readAsText(f)};
+  i.click();
+}
+
+/* ---------- synchro GitHub ---------- */
+function ghCfg(){try{return JSON.parse(localStorage.getItem(GHKEY)||'{}')}catch(e){return {}}}
+function ghSet(c){localStorage.setItem(GHKEY,JSON.stringify(c))}
+function ghReady(){const c=ghCfg();return !!(c.token&&c.repo)}
+function b64enc(s){const b=new TextEncoder().encode(s);let bin='';for(let i=0;i<b.length;i++)bin+=String.fromCharCode(b[i]);return btoa(bin)}
+function b64dec(s){const bin=atob(String(s).replace(/\s/g,''));const b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return new TextDecoder().decode(b)}
+
+function saveGh(){
+  const repo=document.getElementById('gh-repo').value.trim().replace(/^https?:\/\/github\.com\//,'').replace(/\.git$/,'').replace(/\/+$/,'');
+  const path=document.getElementById('gh-path').value.trim()||'data.json';
+  const tokIn=document.getElementById('gh-token').value.trim();
+  const old=ghCfg();
+  const token=(tokIn&&tokIn.indexOf('•')===-1)?tokIn:old.token;
+  if(!/^[^/]+\/[^/]+$/.test(repo)){status('Le repo doit s\'écrire owner/repo.');return}
+  if(!token){status('Il manque le jeton.');return}
+  ghSet({repo:repo,path:path,token:token});ghSha=null;
+  document.getElementById('gh-token').value='••••••••••••';
+  syncNow(true);
+}
+function clearGh(){localStorage.removeItem(GHKEY);ghSha=null;render();status('Jeton oublié sur cet appareil.')}
+function status(t){const e=document.getElementById('gh-status');if(e)e.textContent=t}
+function paintDot(){
+  const d=document.getElementById('syncdot');if(!d)return;
+  if(!ghReady()){d.textContent='';return}
+  d.textContent=syncing?'◌':(navigator.onLine?'●':'○');
+  d.style.color=syncing?'var(--kcal)':(navigator.onLine?'var(--prot)':'var(--dim)');
+}
+function api(path,opt){
+  const c=ghCfg();
+  return fetch('https://api.github.com/repos/'+c.repo+'/contents/'+(c.path||'data.json')+(path||''),
+    Object.assign({headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json',
+      'X-GitHub-Api-Version':'2022-11-28'}},opt||{}));
+}
+function merge(a,b){
+  if(!b||typeof b!=='object')return a;
+  const dead={};
+  (a.deleted||[]).concat(b.deleted||[]).forEach(id=>{dead[id]=1});
+  const out={goals:Object.assign({},b.goals||{},a.goals||{}),
+             weights:Object.assign({},b.weights||{},a.weights||{}),
+             days:{},deleted:Object.keys(dead).slice(-800)};
+  const da=a.days||{}, db=b.days||{};
+  const dates=new Set(Object.keys(da).concat(Object.keys(db)));
+  dates.forEach(d=>{
+    const seen={},list=[];
+    (db[d]||[]).concat(da[d]||[]).forEach(m=>{
+      if(!m||!m.id||seen[m.id]||dead[m.id])return;seen[m.id]=1;list.push(m);});
+    if(list.length)out.days[d]=list;
+  });
+  return out;
+}
+function queueSync(){
+  if(!ghReady())return;
+  clearTimeout(syncTimer);
+  syncTimer=setTimeout(()=>syncNow(false),1500);
+}
+async function syncNow(loud){
+  if(!ghReady()){if(loud)status('Renseigne le repo et le jeton d\'abord.');return}
+  if(syncing)return;
+  if(!navigator.onLine){if(loud)status('Hors ligne — la synchro se fera au retour du réseau.');paintDot();return}
+  syncing=true;paintDot();if(loud)status('Synchronisation…');
+  try{
+    for(let attempt=0;attempt<2;attempt++){
+      let remote=null;
+      const r=await api('',{});
+      if(r.status===200){const j=await r.json();ghSha=j.sha;
+        try{remote=JSON.parse(b64dec(j.content))}catch(e){remote=null}}
+      else if(r.status===404){ghSha=null}
+      else if(r.status===401||r.status===403){throw new Error('jeton refusé ('+r.status+') — vérifie ses permissions Contents')}
+      else{throw new Error('lecture impossible ('+r.status+')')}
+
+      S=merge(S,remote);
+      try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+
+      const body={message:'maj suivi '+new Date().toISOString().slice(0,16).replace('T',' '),
+                  content:b64enc(JSON.stringify(S,null,2))};
+      if(ghSha)body.sha=ghSha;
+      const w=await api('',{method:'PUT',body:JSON.stringify(body)});
+      if(w.ok){const j=await w.json();ghSha=j.content&&j.content.sha;
+        status('Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
+        render();break;}
+      if(w.status===409||w.status===422){ghSha=null;continue;}
+      if(w.status===401||w.status===403){throw new Error('écriture refusée ('+w.status+') — le jeton a besoin de Contents: Read and write')}
+      throw new Error('écriture impossible ('+w.status+')');
+    }
+  }catch(e){status('Erreur : '+e.message)}
+  syncing=false;paintDot();
+}
+window.addEventListener('online',()=>{paintDot();if(ghReady())syncNow(false)});
+window.addEventListener('offline',paintDot);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ghReady())syncNow(false)});
+
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
+render();
+if(ghReady())syncNow(false);
+</script>
+</body>
+</html>
