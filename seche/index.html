@@ -260,14 +260,23 @@
 
 <script>
 const KEY='seche-v1', GHKEY='seche-gh';
-const DEF={goals:{prot:160,kcal:2100,gluc:220,lip:65},weights:{},days:{},deleted:[]};
-let S=load(), view='jour', cur=today(), ghSha=null, syncTimer=null, syncing=false;
+const DEF={goals:{prot:160,kcal:2100,gluc:220,lip:65},goalsAt:0,weights:{},weightsAt:{},days:{},deleted:[]};
+let S=load(), view='jour', cur=today(), lastDay=cur, syncTimer=null, syncing=false, syncAgain=false, syncErr='';
 
 function load(){try{return Object.assign({},JSON.parse(JSON.stringify(DEF)),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){return JSON.parse(JSON.stringify(DEF))}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Stockage indisponible')}queueSync()}
 function today(){return iso(new Date())}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
 function shift(s,n){const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return iso(d)}
+/* date de modification : toujours plus récente que la précédente, même si l'horloge retarde */
+function stamp(prev){return Math.max(Date.now(),(prev||0)+1)}
+/* l'appli est restée ouverte après minuit : on passe au nouveau jour */
+function rollDay(){
+  const t=today();if(t===lastDay)return;
+  const follow=cur===lastDay;lastDay=t;
+  if(follow)cur=t;
+  if(view!=='set')render();
+}
 function pretty(s){const d=new Date(s+'T12:00');
   if(s===today())return "Aujourd'hui";
   if(s===shift(today(),-1))return 'Hier';
@@ -299,8 +308,7 @@ function render(){
   if(view==='poids'){document.getElementById('ttl').textContent='Poids';document.getElementById('sub').textContent='pesée du matin';renderWeight();}
   if(view==='stats'){document.getElementById('ttl').textContent='Suivi';document.getElementById('sub').textContent='moyennes et tendance';renderStats();}
   if(view==='set'){document.getElementById('ttl').textContent='Réglages';document.getElementById('sub').textContent='objectifs, synchro, sauvegarde';
-    document.getElementById('s-prot').value=S.goals.prot;document.getElementById('s-kcal').value=S.goals.kcal;
-    document.getElementById('s-gluc').value=S.goals.gluc;document.getElementById('s-lip').value=S.goals.lip;
+    fillGoals();
     const c=ghCfg();
     document.getElementById('gh-repo').value=c.repo||'';
     document.getElementById('gh-path').value=c.path||'';
@@ -308,6 +316,10 @@ function render(){
   }
   paintDot();
 }
+
+const GOALS=['prot','kcal','gluc','lip'];
+function fillGoals(){GOALS.forEach(k=>{document.getElementById('s-'+k).value=S.goals[k]})}
+function goalsTouched(){return GOALS.some(k=>num(document.getElementById('s-'+k).value)!==S.goals[k])}
 
 function ringSet(el,txt,val,goal){
   const C=2*Math.PI*38, p=Math.min(goal>0?val/goal:0,1);
@@ -336,6 +348,7 @@ function renderDay(){
 
 /* ---------- repas ---------- */
 function openMeal(){
+  rollDay();
   const h=new Date().getHours();
   document.getElementById('f-moment').value=h<11?'matin':h<16?'midi':h<22?'soir':'snack';
   document.getElementById('f-desc').value='';
@@ -353,7 +366,7 @@ function delMeal(id){S.days[cur]=(S.days[cur]||[]).filter(m=>m.id!==id);
   S.deleted=S.deleted||[];if(S.deleted.indexOf(id)===-1)S.deleted.push(id);
   if(S.deleted.length>800)S.deleted=S.deleted.slice(-800);
   save();renderDay()}
-function openPaste(){document.getElementById('f-paste').value='';document.getElementById('dlg-paste').showModal()}
+function openPaste(){rollDay();document.getElementById('f-paste').value='';document.getElementById('dlg-paste').showModal()}
 function parsePaste(){
   let n=0;
   document.getElementById('f-paste').value.split('\n').forEach(line=>{
@@ -361,7 +374,8 @@ function parsePaste(){
     const p=line.split('|').map(s=>s.trim());
     if(p.length<3)return;
     const mo=(p[0].toLowerCase().match(/matin|midi|soir|snack|extra/)||['snack'])[0];
-    const pick=re=>{const m=line.match(re);return m?num(m[1]):0};
+    const vals=p.slice(2).join(' | '); // sans la description, qui peut contenir « 150 g »
+    const pick=re=>{const m=vals.match(re);return m?num(m[1]):0};
     (S.days[cur]=S.days[cur]||[]).push({id:uid(),moment:mo==='extra'?'snack':mo,desc:p[1],
       kcal:pick(/([\d.,]+)\s*k?cal/i),prot:pick(/([\d.,]+)\s*(?:g\s*)?p\b/i),
       gluc:pick(/([\d.,]+)\s*(?:g\s*)?g\b/i),lip:pick(/([\d.,]+)\s*(?:g\s*)?l\b/i)});
@@ -374,7 +388,7 @@ function parsePaste(){
 /* ---------- poids ---------- */
 function saveWeight(){
   const v=num(document.getElementById('w-in').value); if(!v)return;
-  S.weights[today()]=v; save(); document.getElementById('w-in').value=''; renderWeight();
+  const d=today(); S.weights[d]=v; S.weightsAt[d]=stamp(S.weightsAt[d]); save(); document.getElementById('w-in').value=''; renderWeight();
 }
 function renderWeight(){
   const ks=Object.keys(S.weights).sort();
@@ -448,6 +462,7 @@ function saveGoals(){
            kcal:num(document.getElementById('s-kcal').value)||2100,
            gluc:num(document.getElementById('s-gluc').value)||220,
            lip:num(document.getElementById('s-lip').value)||65};
+  S.goalsAt=stamp(S.goalsAt);
   save();alert('Objectifs enregistrés');
 }
 function exportData(){
@@ -458,7 +473,7 @@ function exportData(){
 function importData(){
   const i=document.createElement('input');i.type='file';i.accept='.json,application/json';
   i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();
-    r.onload=()=>{try{S=merge(S,JSON.parse(r.result));save();render();alert('Importé')}
+    r.onload=()=>{try{S=merge(JSON.parse(r.result),S);save();render();alert('Importé')}
       catch(e){alert('Fichier illisible')}};r.readAsText(f)};
   i.click();
 }
@@ -478,31 +493,72 @@ function saveGh(){
   const token=(tokIn&&tokIn.indexOf('•')===-1)?tokIn:old.token;
   if(!/^[^/]+\/[^/]+$/.test(repo)){status('Le repo doit s\'écrire owner/repo.');return}
   if(!token){status('Il manque le jeton.');return}
-  ghSet({repo:repo,path:path,token:token});ghSha=null;
+  ghSet({repo:repo,path:path,token:token});
   document.getElementById('gh-token').value='••••••••••••';
   syncNow(true);
 }
-function clearGh(){localStorage.removeItem(GHKEY);ghSha=null;render();status('Jeton oublié sur cet appareil.')}
+function clearGh(){localStorage.removeItem(GHKEY);syncErr='';render();status('Jeton oublié sur cet appareil.')}
 function status(t){const e=document.getElementById('gh-status');if(e)e.textContent=t}
 function paintDot(){
   const d=document.getElementById('syncdot');if(!d)return;
   if(!ghReady()){d.textContent='';return}
+  d.title=syncErr?'Erreur de synchro : '+syncErr:'synchro';
+  if(syncErr&&!syncing&&navigator.onLine){d.textContent='●';d.style.color='var(--lip)';return}
   d.textContent=syncing?'◌':(navigator.onLine?'●':'○');
   d.style.color=syncing?'var(--kcal)':(navigator.onLine?'var(--prot)':'var(--dim)');
 }
-function api(path,opt){
-  const c=ghCfg();
-  return fetch('https://api.github.com/repos/'+c.repo+'/contents/'+(c.path||'data.json')+(path||''),
-    Object.assign({headers:{Authorization:'Bearer '+c.token,Accept:'application/vnd.github+json',
+function api(c,opt,accept){
+  return fetch('https://api.github.com/repos/'+c.repo+'/contents/'+(c.path||'data.json'),
+    Object.assign({cache:'no-store',headers:{Authorization:'Bearer '+c.token,Accept:accept||'application/vnd.github+json',
       'X-GitHub-Api-Version':'2022-11-28'}},opt||{}));
 }
+/* Lit le fichier distant. Illisible => erreur, pour ne jamais l'écraser. */
+async function readRemote(c){
+  const r=await api(c);
+  if(r.status===404)return {sha:null,data:null};
+  if(r.status===401||r.status===403)throw new Error('jeton refusé ('+r.status+') — vérifie ses permissions Contents');
+  if(!r.ok)throw new Error('lecture impossible ('+r.status+')');
+  const j=await r.json();
+  if(!j||!j.sha||j.type!=='file')throw new Error('le chemin indiqué n\'est pas un fichier');
+  if(j.size===0)return {sha:j.sha,data:null};
+  let txt;
+  if(j.encoding==='base64'&&j.content)txt=b64dec(j.content);
+  else{ // au-delà de 1 Mo, GitHub ne joint plus le contenu : on le demande en brut
+    const raw=await api(c,{},'application/vnd.github.raw+json');
+    if(!raw.ok)throw new Error('lecture impossible ('+raw.status+')');
+    txt=await raw.text();
+  }
+  let data=null;
+  try{data=JSON.parse(txt)}catch(e){}
+  if(!data||typeof data!=='object'||Array.isArray(data))
+    throw new Error('le fichier distant est illisible, rien n\'a été écrasé. Répare-le ou change de chemin');
+  return {sha:j.sha,data:data};
+}
+/* Texte identique pour deux contenus identiques, quel que soit l'ordre des clés */
+function canon(v){
+  return JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)
+    ?Object.keys(x).sort().reduce((o,n)=>{o[n]=x[n];return o},{}):x);
+}
+function sameGoals(x,y){return GOALS.every(k=>x[k]===y[k])}
+/* a = cet appareil, b = l'autre côté. La modification la plus récente gagne ;
+   sans date (anciennes données), b gagne, sauf si ses objectifs sont ceux par défaut. */
 function merge(a,b){
   if(!b||typeof b!=='object')return a;
   const dead={};
-  (a.deleted||[]).concat(b.deleted||[]).forEach(id=>{dead[id]=1});
-  const out={goals:Object.assign({},b.goals||{},a.goals||{}),
-             weights:Object.assign({},b.weights||{},a.weights||{}),
+  (b.deleted||[]).concat(a.deleted||[]).forEach(id=>{dead[id]=1});
+  const ga=a.goals||{}, gb=b.goals||{}, ta=a.goalsAt||0, tb=b.goalsAt||0;
+  const mine=ta>tb||(ta===tb&&(!b.goals||sameGoals(gb,DEF.goals)));
+  const out={goals:mine?Object.assign({},DEF.goals,gb,ga):Object.assign({},DEF.goals,ga,gb),
+             goalsAt:Math.max(ta,tb),
+             weights:Object.assign({},b.weights||{}),weightsAt:Object.assign({},b.weightsAt||{}),
              days:{},deleted:Object.keys(dead).slice(-800)};
+  const wa=a.weights||{}, wta=a.weightsAt||{};
+  Object.keys(wa).forEach(d=>{
+    if(!(d in out.weights)||(wta[d]||0)>(out.weightsAt[d]||0)){
+      out.weights[d]=wa[d];
+      if(wta[d])out.weightsAt[d]=wta[d];else delete out.weightsAt[d];
+    }
+  });
   const da=a.days||{}, db=b.days||{};
   const dates=new Set(Object.keys(da).concat(Object.keys(db)));
   dates.forEach(d=>{
@@ -518,41 +574,52 @@ function queueSync(){
   clearTimeout(syncTimer);
   syncTimer=setTimeout(()=>syncNow(false),1500);
 }
+/* Intègre les données distantes sans effacer ce qui est en cours de saisie */
+function absorb(remote){
+  const before=canon(S), touched=view==='set'&&goalsTouched();
+  S=merge(S,remote);
+  if(canon(S)===before)return;
+  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(view!=='set')render();
+  else if(!touched)fillGoals();
+}
 async function syncNow(loud){
   if(!ghReady()){if(loud)status('Renseigne le repo et le jeton d\'abord.');return}
-  if(syncing)return;
+  if(syncing){syncAgain=true;return}
   if(!navigator.onLine){if(loud)status('Hors ligne — la synchro se fera au retour du réseau.');paintDot();return}
-  syncing=true;paintDot();if(loud)status('Synchronisation…');
+  const c=ghCfg();
+  syncing=true;syncAgain=false;paintDot();if(loud)status('Synchronisation…');
   try{
-    for(let attempt=0;attempt<2;attempt++){
-      let remote=null;
-      const r=await api('',{});
-      if(r.status===200){const j=await r.json();ghSha=j.sha;
-        try{remote=JSON.parse(b64dec(j.content))}catch(e){remote=null}}
-      else if(r.status===404){ghSha=null}
-      else if(r.status===401||r.status===403){throw new Error('jeton refusé ('+r.status+') — vérifie ses permissions Contents')}
-      else{throw new Error('lecture impossible ('+r.status+')')}
-
-      S=merge(S,remote);
-      try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+    let done=false;
+    for(let attempt=0;attempt<4&&!done;attempt++){
+      if(attempt)await new Promise(ok=>setTimeout(ok,400*attempt+Math.random()*300));
+      const remote=await readRemote(c);
+      absorb(remote.data);
+      if(remote.data&&canon(remote.data)===canon(S)){done=true;break} // déjà à jour : pas de commit
 
       const body={message:'maj suivi '+new Date().toISOString().slice(0,16).replace('T',' '),
                   content:b64enc(JSON.stringify(S,null,2))};
-      if(ghSha)body.sha=ghSha;
-      const w=await api('',{method:'PUT',body:JSON.stringify(body)});
-      if(w.ok){const j=await w.json();ghSha=j.content&&j.content.sha;
-        status('Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
-        render();break;}
-      if(w.status===409||w.status===422){ghSha=null;continue;}
-      if(w.status===401||w.status===403){throw new Error('écriture refusée ('+w.status+') — le jeton a besoin de Contents: Read and write')}
-      throw new Error('écriture impossible ('+w.status+')');
+      if(remote.sha)body.sha=remote.sha;
+      const w=await api(c,{method:'PUT',body:JSON.stringify(body)});
+      if(w.ok)done=true;
+      else if(w.status===409||w.status===422)continue; // un autre appareil vient d'écrire : on relit
+      else if(w.status===401||w.status===403)throw new Error('écriture refusée ('+w.status+') — le jeton a besoin de Contents: Read and write');
+      else if(w.status===404)throw new Error('repo introuvable, ou jeton sans accès à ce repo');
+      else throw new Error('écriture impossible ('+w.status+')');
     }
-  }catch(e){status('Erreur : '+e.message)}
+    if(!done)throw new Error('un autre appareil écrit en même temps, réessaie dans un instant');
+    syncErr='';
+    status('Synchronisé à '+new Date().toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'}));
+  }catch(e){
+    syncErr=e instanceof TypeError?'GitHub injoignable':e.message;
+    status('Erreur : '+syncErr);
+  }
   syncing=false;paintDot();
+  if(syncAgain){syncAgain=false;queueSync()} // une modif est arrivée pendant la synchro
 }
 window.addEventListener('online',()=>{paintDot();if(ghReady())syncNow(false)});
 window.addEventListener('offline',paintDot);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ghReady())syncNow(false)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;rollDay();if(ghReady())syncNow(false)});
 
 if('serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));

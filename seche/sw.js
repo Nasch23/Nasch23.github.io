@@ -1,5 +1,5 @@
 /* Service worker — coquille de l'appli en cache, données jamais touchées */
-const CACHE = 'seche-v2';
+const CACHE = 'seche-v3';
 const SHELL = ['./', './index.html', './manifest.json'];
 
 self.addEventListener('install', e => {
