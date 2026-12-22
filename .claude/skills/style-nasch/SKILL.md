@@ -1,6 +1,6 @@
 ---
 name: style-nasch
-description: Identité visuelle de Nasch (coucher de soleil orangé, lueur ambre, JetBrains Mono, ambiance lofi). À utiliser pour toute création ou modification d'interface dans ce dépôt, page d'accueil ou appli Sèche - couleurs, typo, composants, animations, icônes, graphiques.
+description: Identité visuelle de Nasch (coucher de soleil orangé, lueur ambre, JetBrains Mono sur l'accueil, Nunito dans Sèche, ambiance lofi). À utiliser pour toute création ou modification d'interface dans ce dépôt, page d'accueil ou appli Sèche - couleurs, typo, composants, animations, icônes, graphiques.
 ---
 
 # Style Nasch
@@ -31,12 +31,16 @@ texte crème, et l'ambre comme une source de lumière. Calme et chaleureux, jama
 
 ## Typo
 
-- `'JetBrains Mono', ui-monospace, monospace` partout.
+**Page d'accueil : JetBrains Mono**
 - Titre : 800, `letter-spacing: -.03em`, blanc, avec lueur.
-- Petit label : 700, majuscules, `letter-spacing` large. `.35em` sur l'accueil, `.08em` dans une appli.
-- Texte secondaire : 300 italique sur l'accueil. Dans une appli, 400 droit pour rester lisible.
+- Petit label : 700, majuscules, `letter-spacing: .35em`. Texte secondaire : 300 italique.
+- Clins d'œil de code : `//`, curseur `|` qui clignote.
+
+**Sèche : Nunito** (choix de Nasch : la police à chasse fixe y était pénible à lire)
+- `'Nunito', ui-rounded, system-ui, sans-serif`. Pas de majuscules forcées, pas de `//`.
+- Titre 22px/800, titre de carte 16px/800, texte 15-16px, détails 13px. Rien sous 12px.
+- `letter-spacing` : au plus `-.01em`, sur les titres et grands chiffres.
 - Chiffres alignés : `font-variant-numeric: tabular-nums`.
-- Clins d'œil de code avec retenue : `//` devant une section, curseur `|` qui clignote.
 
 ## Formes et lumière
 
@@ -59,7 +63,7 @@ texte crème, et l'ambre comme une source de lumière. Calme et chaleureux, jama
 **Vitrine (page d'accueil)** : tout est permis. GIF plein écran, particules, machine à écrire,
 curseur en croix, musique lancée après un clic.
 
-**Appli (Sèche)** : même palette, même police, mais la lecture passe d'abord.
+**Appli (Sèche)** : même palette, mais une police plus douce : la lecture passe d'abord.
 - Pas de GIF, de son, de particules ni de curseur personnalisé.
 - Lueur réservée à l'essentiel : anneau de progression, onglet actif, bouton principal.
 - Zones tactiles d'au moins 44 px. Champs à 16 px minimum, sinon iOS zoome.

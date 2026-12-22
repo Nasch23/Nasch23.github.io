@@ -1,6 +1,6 @@
 /* Service worker — coquille de l'appli en cache, données jamais touchées */
-const CACHE = 'seche-v6';
-const SHELL = ['./', './index.html', './manifest.json', './fonts/jetbrains-mono.woff2',
+const CACHE = 'seche-v7';
+const SHELL = ['./', './index.html', './manifest.json', './fonts/nunito.woff2',
   './icons/icon-180.png', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', e => {

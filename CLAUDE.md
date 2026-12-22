@@ -21,7 +21,7 @@ Les nouveautés web sont permises si la page reste utilisable sans elles.
 
 ## Appli Sèche
 
-- À chaque modification publiée, augmenter `CACHE` dans `seche/sw.js` (`seche-v6`, puis `seche-v7`…).
+- À chaque modification publiée, augmenter `CACHE` dans `seche/sw.js` (`seche-v7`, puis `seche-v8`…).
 - L'appli doit marcher sans réseau : aucune ressource externe, tout nouveau fichier va dans `SHELL`.
 - Données dans `localStorage` : `seche-v1` (suivi) et `seche-gh` (réglages de synchro, dont le jeton). Ne pas renommer ces clés.
 - Les données déjà enregistrées, locales ou distantes, doivent toujours rester lisibles. Un nouveau champ a une valeur par défaut.
