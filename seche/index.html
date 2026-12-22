@@ -95,6 +95,9 @@
   .meal .n::first-letter{text-transform:uppercase}
   .meal .n{font-size:17px;font-weight:700;line-height:1.35;overflow-wrap:anywhere}
   .meal .m{font-size:14px;color:var(--dim);margin-top:2px;line-height:1.5}
+  .meal .q{flex-shrink:0;width:44px;height:44px;margin:-2px 0;border-radius:50%;background:var(--soft);
+    color:var(--cream);font-size:16px;font-weight:700}
+  .meal .q+.q{margin-left:-4px}
   .del{color:var(--dim);flex-shrink:0;width:44px;height:44px;margin:-10px -13px -10px 0;
     display:flex;align-items:center;justify-content:center}
   .del svg{width:18px;height:18px}
@@ -238,6 +241,12 @@
     <button class="btn primary wide" onclick="pasteClaude()">Coller depuis Claude</button>
     <div style="height:10px"></div>
     <button class="btn wide" onclick="openMeal()">Ajouter à la main</button>
+    <div class="card hide" id="hab-box" style="margin-top:26px">
+      <h2 class="sec">Mes habituels</h2>
+      <div id="habits"></div>
+      <div class="hint tip">Touche un repas pour l'ajouter, ½ ou ×2 pour changer la portion</div>
+      <button class="btn wide" id="hab-all" onclick="openHabits()">Voir tous mes habituels</button>
+    </div>
   </section>
 
   <!-- ========== POIDS ========== -->
@@ -327,7 +336,7 @@
 
     <div class="card">
       <h2 class="sec">Dicter ses repas à Claude</h2>
-      <div class="hint">Dans l'appli Claude, crée un projet « Sèche » et colle cette consigne dans ses instructions. Ensuite : dicte ton repas dans ce projet, copie la réponse, puis touche « Coller depuis Claude » ici.</div>
+      <div class="hint">Dans l'appli Claude, crée un projet « Sèche » et colle cette consigne dans ses instructions. Ensuite : dicte ton repas dans ce projet, ou envoie la photo d'une étiquette, copie la réponse, puis touche « Coller depuis Claude » ici.</div>
       <div style="height:12px"></div>
       <button class="btn primary wide" id="c-btn" onclick="copyConsigne()">Copier la consigne</button>
       <details><summary>Voir la consigne</summary><div class="copy" id="consigne"></div></details>
@@ -374,6 +383,14 @@
   <button class="btn primary wide" onclick="saveWeightDlg()">Enregistrer</button>
   <div id="p-del"><div style="height:8px"></div>
   <button class="btn wide danger" onclick="delWeight()">Supprimer cette pesée</button></div>
+</dialog>
+
+<dialog id="dlg-hab" aria-labelledby="h-ttl">
+  <div class="row"><strong id="h-ttl">Mes habituels</strong><button class="del" aria-label="Fermer" onclick="document.getElementById('dlg-hab').close()"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button></div>
+  <label for="h-q">Chercher</label>
+  <input id="h-q" type="search" autocomplete="off" oninput="fillHabits()">
+  <div style="height:14px"></div>
+  <div id="h-list"></div>
 </dialog>
 
 <dialog id="dlg-paste" aria-labelledby="c-ttl">
@@ -469,6 +486,7 @@ function renderDay(){
   document.getElementById('n-lip').textContent=Math.round(l)+' g';
   document.getElementById('b-gluc').style.width=Math.min(g/S.goals.gluc*100,100)+'%';
   document.getElementById('b-lip').style.width=Math.min(l/S.goals.lip*100,100)+'%';
+  renderHabits();
   const order={matin:0,midi:1,soir:2,snack:3}, box=document.getElementById('meals');
   if(!list.length){box.innerHTML='<div class="empty">Rien noté pour ce jour</div>';return}
   box.innerHTML=list.slice().sort((a,b)=>order[a.moment]-order[b.moment]).map(m=>
@@ -499,13 +517,64 @@ function saveMeal(){
   MACROS.forEach(k=>{v[k]=num(document.getElementById('f-'+k).value)});
   const list=S.days[mealDay]=S.days[mealDay]||[], i=mealId?list.findIndex(x=>x.id===mealId):-1;
   if(i>=0)list[i]=Object.assign({},list[i],v,{at:stamp(list[i].at)});
-  else list.push(Object.assign({id:uid()},v)); // ajout, ou repas supprimé ailleurs pendant la saisie
+  else list.push(Object.assign({id:uid(),at:stamp()},v)); // ajout, ou repas supprimé ailleurs pendant la saisie
   save();document.getElementById('dlg-meal').close();renderDay();
 }
 function dropMeal(d,id){S.days[d]=(S.days[d]||[]).filter(m=>m.id!==id);
   S.deleted=S.deleted||[];if(S.deleted.indexOf(id)===-1)S.deleted.push(id);
   if(S.deleted.length>800)S.deleted=S.deleted.slice(-800)}
 function delMeal(id){dropMeal(cur,id);save();renderDay()}
+
+/* ---------- habituels ---------- */
+/* Rien à enregistrer en plus : la liste est tirée des repas déjà notés.
+   La portion est écrite à la fin de la description, « (½) » ou « (×2) ». */
+const PORTION=/\s*\((½|×2)\)$/;
+function habitKey(t){return t.toLowerCase().replace(/œ/g,'oe').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+/* Les plus fréquents des 90 derniers jours d'abord, avec les macros de la version la plus récente */
+function habits(){
+  const by={}, from=shift(today(),-90);
+  Object.keys(S.days).forEach(d=>{
+    const day=new Date(d+'T00:00').getTime();
+    S.days[d].forEach(m=>{
+      const q=(m.desc||'').match(PORTION), f=q?(q[1]==='½'?.5:2):1, desc=(m.desc||'').replace(PORTION,'').trim(), key=habitKey(desc);
+      if(!key||!(m.kcal>0))return;
+      const h=by[key]=by[key]||{key:key,n:0,t:-1}, t=m.at||day;
+      if(d>=from)h.n++;
+      if(t>=h.t){h.t=t;h.desc=desc;h.moment=m.moment;MACROS.forEach(k=>{h[k]=(m[k]||0)/f})}
+    });
+  });
+  return Object.values(by).sort((a,b)=>b.n-a.n||b.t-a.t);
+}
+/* key ne contient que des lettres sans accent, des chiffres et des espaces */
+function habitRow(h){
+  const add=(q,c,t)=>'<button class="'+c+'" onclick="addHabit(\''+h.key+'\','+q+')"'+t;
+  return '<div class="meal">'+add(1,'d',' title="Ajouter ce repas"><span class="n">')+esc(h.desc)+'</span>'+
+    '<span class="m">'+macros(Math.round(h.kcal),Math.round(h.prot),Math.round(h.gluc),Math.round(h.lip))+'</span></button>'+
+    add(.5,'q',' aria-label="Ajouter une demi-portion">½</button>')+add(2,'q',' aria-label="Ajouter une double portion">×2</button>')+'</div>';
+}
+function renderHabits(){
+  const l=habits();
+  document.getElementById('hab-box').style.display=l.length?'block':'none';
+  document.getElementById('hab-all').style.display=l.length>4?'block':'none';
+  document.getElementById('habits').innerHTML=l.slice(0,4).map(habitRow).join('');
+}
+function openHabits(){document.getElementById('h-q').value='';fillHabits();document.getElementById('dlg-hab').showModal()}
+function fillHabits(){
+  const w=habitKey(document.getElementById('h-q').value).split(' ');
+  const l=habits().filter(h=>w.every(x=>h.key.includes(x)));
+  document.getElementById('h-list').innerHTML=l.slice(0,60).map(habitRow).join('')||'<div class="empty">Aucun repas trouvé</div>';
+}
+function addHabit(key,q){
+  rollDay();
+  const h=habits().find(x=>x.key===key);
+  if(!h)return;
+  // jour passé : l'heure actuelle ne veut rien dire, on reprend le moment habituel
+  const d=cur, m={id:uid(),at:stamp(),moment:d===today()?nowMoment():h.moment,desc:h.desc+(q===1?'':q<1?' (½)':' (×2)')};
+  MACROS.forEach(k=>{m[k]=h[k]*q});
+  (S.days[d]=S.days[d]||[]).push(m);
+  save();document.getElementById('dlg-hab').close();renderDay();
+  toast(h.desc+(q===1?'':q<1?', demi-portion':', double portion')+' : '+Math.round(m.kcal)+' kcal',()=>{dropMeal(d,m.id);save();render()});
+}
 
 /* ---------- collage depuis Claude ---------- */
 const CONSIGNE=`Tu notes mes repas pour mon appli de suivi. Je te dicte ce que j'ai mangé, avec parfois des hésitations ou des mots mal reconnus : comprends l'intention.
@@ -519,8 +588,11 @@ Règles :
 - Le moment est matin, midi, soir ou snack. Si je ne le précise pas, écris auto.
 - p, g et l sont les protéines, glucides et lipides en grammes, pour toute la portion mangée.
 - Si ce n'était pas aujourd'hui, commence la ligne par hier, avant-hier ou la date (21/12).
-- Regroupe sur une seule ligne tout ce que je mange au même moment. La description fait 8 mots maximum.
+- Regroupe sur une seule ligne tout ce que je mange au même moment, sauf les produits emballés. La description fait 8 mots maximum.
 - Si je ne donne pas les quantités, estime une portion courante sans me poser de question.
+- Si j'envoie la photo d'une étiquette, utilise ses chiffres, calculés pour la quantité que j'ai mangée. Sans précision de ma part, compte le paquet entier.
+- Si je cite une marque ou un produit précis sans photo, cherche ses valeurs sur internet. Si tu ne trouves pas le produit exact, prends le plus proche et ajoute « estimé » dans la description.
+- Pour un produit emballé, mets-le seul sur sa ligne, avec la marque et le nom dans la description.
 - Si je te donne mon poids, ajoute la ligne poids.
 - Si je corrige quelque chose, redonne seulement les lignes de ce que je viens de dicter, corrigées.
 - Ne redonne jamais les repas des messages précédents.`;
@@ -643,7 +715,7 @@ function applyPaste(r){
   const same=x=>(S.days[x.d]||[]).some(o=>o.moment===x.m.moment&&o.desc===x.m.desc&&MACROS.every(k=>o[k]===x.m[k]));
   if(r.meals.length&&r.meals.every(same)&&!confirm('C\'est déjà noté. L\'ajouter une deuxième fois ?')){document.getElementById('dlg-paste').close();return false}
   const ids=[], old=[];
-  r.meals.forEach(x=>{const m=Object.assign({id:uid()},x.m);(S.days[x.d]=S.days[x.d]||[]).push(m);ids.push([x.d,m.id])});
+  r.meals.forEach(x=>{const m=Object.assign({id:uid(),at:stamp()},x.m);(S.days[x.d]=S.days[x.d]||[]).push(m);ids.push([x.d,m.id])});
   r.weights.forEach(x=>{old.push([x.d,S.weights[x.d]]);S.weights[x.d]=x.kg;S.weightsAt[x.d]=stamp(S.weightsAt[x.d])});
   save();document.getElementById('dlg-paste').close();render();
   const n=r.meals.length, k=Math.round(r.meals.reduce((a,x)=>a+x.m.kcal,0)), days=[...new Set(r.meals.concat(r.weights).map(x=>x.d))], txt=[];

@@ -73,6 +73,26 @@ const T={
   a.run(imp("midi | riz | 300 kcal | 6 p | 65 g | 1 l\npoids | 79\nhier | poids | 81")+';undoKeep=undoFn');await idle();assert.equal(a.run('S.days[cur].length'),1);a.run('undoKeep()');await idle();const b=dev(h);await idle();
   for(const d of[a,b]){assert.equal(d.run('(S.days[cur]||[]).length'),0);assert.equal(d.run('S.weights[today()]'),80);assert.equal(d.run('S.weights[shift(today(),-1)]'),undefined)}},
  async 'consigne donnee a Claude : son exemple est reconnu'(){const h=hub(),a=dev(h);await idle();const r=JSON.parse(a.run('JSON.stringify(parseText(CONSIGNE))'));assert.equal(r.bad.length,0);assert.ok(r.meals.length>=2);assert.ok(r.weights.length>=1);a.run('importText(CONSIGNE)');assert.equal(a.run('Object.keys(S.days).length'),0)},
+ async 'habituels : frequents d abord, noms rapproches, ajout en un geste'(){const h=hub(),a=dev(h);await idle();
+  a.run("S.days[shift(today(),-2)]=[{id:'1',moment:'midi',desc:'Daunat thon œuf',kcal:553,prot:20,gluc:70,lip:21},{id:'2',moment:'soir',desc:'pizza',kcal:900,prot:35,gluc:110,lip:32}];S.days[shift(today(),-1)]=[{id:'3',moment:'midi',desc:'daunat thon oeuf ',kcal:553,prot:20,gluc:70,lip:21}];render()");
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(habits().map(x=>[x.key,x.n]))')),[['daunat thon oeuf',2],['pizza',1]]);
+  a.run("addHabit('daunat thon oeuf',1);undoKeep=undoFn");assert.equal(a.run('S.days[cur][0].kcal'),553);await idle();assert.equal(Object.keys(h.data().days).length,3);
+  a.run('undoKeep()');await idle();assert.equal(a.run('(S.days[cur]||[]).length'),0);assert.equal((h.data().days[a.run('cur')]||[]).length,0)},
+ async 'habituels : demi et double portion sans deformer le produit'(){const h=hub(),a=dev(h);await idle();a.run(imp('midi | skyr | 151 kcal | 20,3 p | 12 g | 1 l'));
+  a.run("addHabit('skyr',.5);addHabit('skyr',2);addHabit('skyr',.5)");
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(S.days[cur].map(m=>[m.desc,m.kcal]))')),[['skyr',151],['skyr (½)',75.5],['skyr (×2)',302],['skyr (½)',75.5]]);
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(habits().map(x=>[x.desc,x.n,x.kcal,x.prot]))')),[['skyr',4,151,20.3]])},
+ async 'habituels : la derniere correction gagne, meme sur un autre appareil'(){const h=hub(),a=dev(h);await idle();
+  a.run("S.days[shift(today(),-3)]=[{id:'v',moment:'midi',desc:'wrap',kcal:400,prot:20,gluc:40,lip:15}];S.days[shift(today(),-1)]=[{id:'w',moment:'midi',desc:'wrap',kcal:400,prot:20,gluc:40,lip:15}];save();cur=shift(today(),-3);openMeal('v')");
+  a.set('f-kcal','450');a.run('saveMeal()');await idle();const b=dev(h);await idle();for(const d of[a,b])assert.equal(d.run("habits()[0].kcal"),450);
+  b.run('cur=today();'+imp('soir | wrap | 480 kcal | 25 p | 42 g | 16 l'));assert.equal(b.run('habits()[0].kcal'),480)},
+ async 'habituels : moment, repas vides ignores, texte echappe'(){const h=hub(),a=dev(h);await idle();const d=new Date();d.setHours(20,0,0,0);a.clock.t=+d;
+  a.run("S.days[shift(today(),-1)]=[{id:'1',moment:'matin',desc:\"<b>l'été\",kcal:100,prot:1,gluc:1,lip:1},{id:'2',moment:'midi',desc:'',kcal:50},{id:'3',moment:'midi',desc:'eau',kcal:0},{id:'4',moment:'midi',kcal:9}];cur=today();render()");
+  assert.equal(a.run('habits().length'),1);assert.ok(!/<b>/.test(a.els['habits'].innerHTML));
+  a.run("addHabit('b l ete',1)");assert.equal(a.run('S.days[cur][0].moment'),'soir');a.run("cur=shift(today(),-5);addHabit('b l ete',1)");assert.equal(a.run('S.days[cur][0].moment'),'soir');
+  a.run("addHabit('inconnu',1)");assert.equal(a.run('S.days[cur].length'),1)},
+ async 'habituels : recherche sans accent'(){const h=hub(),a=dev(h);await idle();a.run(imp('midi | pâtes à la crème | 700 kcal | 20 p | 90 g | 25 l\nsoir | riz | 300 kcal | 6 p | 65 g | 1 l'));
+  a.set('h-q','PATES creme');a.run('fillHabits()');assert.match(a.els['h-list'].innerHTML,/pâtes/);assert.ok(!/riz/.test(a.els['h-list'].innerHTML))},
 };
 (async()=>{
   const res=await Promise.all(Object.entries(T).map(async([n,f])=>{
