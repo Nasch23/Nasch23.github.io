@@ -21,12 +21,14 @@ Les nouveautés web sont permises si la page reste utilisable sans elles.
 
 ## Appli Sèche
 
-- À chaque modification publiée, augmenter `CACHE` dans `seche/sw.js` (`seche-v5`, puis `seche-v6`…).
+- À chaque modification publiée, augmenter `CACHE` dans `seche/sw.js` (`seche-v6`, puis `seche-v7`…).
 - L'appli doit marcher sans réseau : aucune ressource externe, tout nouveau fichier va dans `SHELL`.
 - Données dans `localStorage` : `seche-v1` (suivi) et `seche-gh` (réglages de synchro, dont le jeton). Ne pas renommer ces clés.
 - Les données déjà enregistrées, locales ou distantes, doivent toujours rester lisibles. Un nouveau champ a une valeur par défaut.
 - `merge()` ne recopie que les champs qu'elle connaît : y ajouter tout nouveau champ, sinon la synchro l'efface.
 - Objectifs et pesées portent une date de modification (`goalsAt`, `weightsAt`) : la mettre à jour avec `stamp()`.
+- Un repas modifié reçoit une date `at`, avec `stamp()`.
+- Une pesée supprimée garde sa date dans `weightsAt` : c'est ce qui transmet la suppression aux autres appareils.
 - Un repas supprimé laisse son `id` dans `deleted`, sinon il revient à la synchro suivante.
 - Un fichier distant illisible n'est jamais écrasé.
 - Le texte saisi passe par `esc()` avant tout `innerHTML`.

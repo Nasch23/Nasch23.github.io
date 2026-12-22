@@ -80,10 +80,10 @@
   #b-gluc{background:var(--gluc)} #b-lip{background:var(--lip)}
   .meal{border-top:1px solid var(--line);padding:12px 0;display:flex;gap:10px;align-items:flex-start}
   .meal:first-child{border-top:none;padding-top:2px}
-  .meal:last-child{padding-bottom:2px}
   .tag{min-width:52px;text-align:center;font-size:11px;font-weight:700;padding:3px 7px;border-radius:7px;background:rgba(245,158,11,.14);color:var(--amber3);
     text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
-  .meal .d{flex:1;min-width:0}
+  .meal .d{flex:1;min-width:0;text-align:left;margin:-12px 0;padding:12px 0}
+  .meal .n,.meal .m{display:block}
   .meal .n{font-size:14px;line-height:1.45;overflow-wrap:anywhere}
   .meal .m{font-size:12px;color:var(--dim);margin-top:3px;line-height:1.5}
   .del{color:var(--dim);flex-shrink:0;width:44px;height:44px;margin:-11px -12px -11px 0;
@@ -104,9 +104,10 @@
   dialog{border:1px solid var(--line);background:var(--card);color:var(--txt);border-radius:18px;padding:18px;
     width:min(94vw,440px);max-height:88vh;box-shadow:0 0 40px rgba(245,158,11,.16);
     transition:opacity .25s,translate .35s var(--ease)}
+  dialog:modal{overscroll-behavior:contain}
   dialog strong{font-weight:800;color:#fff}
   dialog .del{margin:-8px -10px -8px 0}
-  dialog::backdrop{background:rgba(10,5,0,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+  dialog::backdrop{overflow:hidden;overscroll-behavior:contain;background:rgba(10,5,0,.72);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
   @starting-style{dialog[open]{opacity:0}}
   nav.tabs{position:fixed;bottom:0;left:0;right:0;background:rgba(18,10,4,.94);
     -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);border-top:1px solid var(--line);display:flex;
@@ -120,6 +121,14 @@
   .dn{color:var(--amber)} .up{color:var(--lip)}
   .wrow{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
   .wrow:first-child{border-top:none}
+  button.wrow{width:100%;min-height:46px;align-items:center;text-align:left;border-top:1px solid var(--line)}
+  button.wrow:first-child{border-top:none}
+  .tip{margin-top:12px;text-align:center}
+  .err{font-size:13px;color:var(--lip);margin-top:10px}
+  .err:empty{display:none}
+  .danger{color:var(--lip)}
+  input[type=date]{-webkit-appearance:none;appearance:none;min-width:0}
+  input::-webkit-date-and-time-value{text-align:left}
   .wrow .m{font-size:12px;color:var(--dim);margin-top:4px;line-height:1.5}
   .hint{font-size:12px;color:var(--dim);line-height:1.6}
   .copy{font-size:12px;color:var(--amber3);overflow-wrap:anywhere;background:var(--card2);
@@ -131,7 +140,7 @@
     .btn:hover{border-color:var(--amber)}
     .btn.primary:hover{box-shadow:0 0 24px rgba(245,158,11,.65)}
     .nav button:enabled:hover{filter:drop-shadow(0 0 12px rgba(245,158,11,1))}
-    .del:hover,nav.tabs button:hover{color:#fff}
+    .del:hover,nav.tabs button:hover,.meal .d:hover .n,button.wrow:hover{color:#fff}
   }
   @media (prefers-reduced-motion:no-preference){
     section>.card{animation:fadeUp .45s var(--ease) both}
@@ -209,12 +218,14 @@
         </div>
         <div class="delta" id="w-delta">—</div>
       </div>
-      <label>Pesée du matin (kg)</label>
+      <label for="w-in">Pesée de ce matin (kg)</label>
       <div class="row" style="gap:8px">
         <input id="w-in" type="number" step="0.1" inputmode="decimal" placeholder="79.8">
         <button class="btn primary" onclick="saveWeight()">OK</button>
       </div>
       <div class="hint" style="margin-top:10px">À jeun, le matin, après être allé aux toilettes. C'est la moyenne sur la semaine qui compte, pas le chiffre du jour.</div>
+      <div style="height:12px"></div>
+      <button class="btn wide" onclick="openWeight(shift(today(),-1))">Pesée d'un autre jour</button>
     </div>
     <div class="card">
       <h2 class="sec">30 derniers jours</h2>
@@ -297,23 +308,36 @@
   <button data-v="set"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.49.49 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.48.48 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96a.48.48 0 0 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61zM12 15.6a3.6 3.6 0 1 1 0-7.2 3.6 3.6 0 0 1 0 7.2z"/></svg>Réglages</button>
 </nav>
 
-<dialog id="dlg-meal">
-  <div class="row"><strong>Ajouter</strong><button class="del" aria-label="Fermer" onclick="document.getElementById('dlg-meal').close()"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button></div>
-  <label>Moment</label>
+<dialog id="dlg-meal" aria-labelledby="m-ttl">
+  <div class="row"><strong id="m-ttl">Ajouter un repas</strong><button class="del" aria-label="Fermer" onclick="document.getElementById('dlg-meal').close()"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button></div>
+  <label for="f-moment">Moment</label>
   <select id="f-moment">
     <option value="matin">Matin</option><option value="midi">Midi</option>
     <option value="soir">Soir</option><option value="snack">Entre les repas</option>
   </select>
-  <label>Quoi (description courte)</label>
+  <label for="f-desc">Quoi (description courte)</label>
   <textarea id="f-desc" placeholder="spätzle + lardons, boîte de thon"></textarea>
   <div class="grid4">
-    <div><label>kcal</label><input id="f-kcal" type="number" inputmode="numeric"></div>
-    <div><label>prot</label><input id="f-prot" type="number" inputmode="numeric"></div>
-    <div><label>gluc</label><input id="f-gluc" type="number" inputmode="numeric"></div>
-    <div><label>lip</label><input id="f-lip" type="number" inputmode="numeric"></div>
+    <div><label for="f-kcal">kcal</label><input id="f-kcal" type="number" step="any" inputmode="decimal"></div>
+    <div><label for="f-prot">prot</label><input id="f-prot" type="number" step="any" inputmode="decimal"></div>
+    <div><label for="f-gluc">gluc</label><input id="f-gluc" type="number" step="any" inputmode="decimal"></div>
+    <div><label for="f-lip">lip</label><input id="f-lip" type="number" step="any" inputmode="decimal"></div>
   </div>
   <div style="height:16px"></div>
-  <button class="btn primary wide" onclick="saveMeal()">Ajouter</button>
+  <button class="btn primary wide" id="m-ok" onclick="saveMeal()">Ajouter</button>
+</dialog>
+
+<dialog id="dlg-weight" aria-labelledby="p-ttl">
+  <div class="row"><strong id="p-ttl">Pesée</strong><button class="del" aria-label="Fermer" onclick="document.getElementById('dlg-weight').close()"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button></div>
+  <label for="p-date">Jour</label>
+  <input id="p-date" type="date" onchange="fillWeight()">
+  <label for="p-kg">Poids (kg)</label>
+  <input id="p-kg" type="number" step="any" inputmode="decimal" aria-describedby="p-err">
+  <div class="err" id="p-err" role="alert"></div>
+  <div style="height:16px"></div>
+  <button class="btn primary wide" onclick="saveWeightDlg()">Enregistrer</button>
+  <div id="p-del"><div style="height:8px"></div>
+  <button class="btn wide danger" onclick="delWeight()">Supprimer cette pesée</button></div>
 </dialog>
 
 <dialog id="dlg-paste">
@@ -412,25 +436,33 @@ function renderDay(){
   if(!list.length){box.innerHTML='<div class="empty">Rien noté pour ce jour</div>';return}
   box.innerHTML=list.slice().sort((a,b)=>order[a.moment]-order[b.moment]).map(m=>
     '<div class="meal"><span class="tag">'+(m.moment==='snack'?'extra':m.moment)+'</span>'+
-    '<div class="d"><div class="n">'+esc(m.desc||'—')+'</div>'+
-    '<div class="m">'+macros(Math.round(m.kcal),Math.round(m.prot),Math.round(m.gluc),Math.round(m.lip))+'</div></div>'+
-    '<button class="del" aria-label="Supprimer ce repas" onclick="delMeal(\''+m.id+'\')">'+ICON_X+'</button></div>').join('');
+    '<button class="d" title="Modifier ce repas" onclick="openMeal(\''+m.id+'\')"><span class="n">'+esc(m.desc||'—')+'</span>'+
+    '<span class="m">'+macros(Math.round(m.kcal),Math.round(m.prot),Math.round(m.gluc),Math.round(m.lip))+'</span></button>'+
+    '<button class="del" aria-label="Supprimer ce repas" onclick="delMeal(\''+m.id+'\')">'+ICON_X+'</button></div>').join('')+
+    '<div class="hint tip">Touche un repas pour le modifier</div>';
 }
 
 /* ---------- repas ---------- */
-function openMeal(){
+let mealDay=null, mealId=null; // jour et repas de la fenêtre ouverte (mealId null = ajout)
+const MACROS=['kcal','prot','gluc','lip'];
+function openMeal(id){
   rollDay();
-  const h=new Date().getHours();
-  document.getElementById('f-moment').value=h<11?'matin':h<16?'midi':h<22?'soir':'snack';
-  document.getElementById('f-desc').value='';
-  ['f-kcal','f-prot','f-gluc','f-lip'].forEach(i=>document.getElementById(i).value='');
+  mealDay=cur;
+  const m=id?(S.days[cur]||[]).find(x=>x.id===id):null, h=new Date().getHours();
+  mealId=m?id:null;
+  document.getElementById('m-ttl').textContent=m?'Modifier le repas':'Ajouter un repas';
+  document.getElementById('m-ok').textContent=m?'Enregistrer':'Ajouter';
+  document.getElementById('f-moment').value=m?m.moment:h<11?'matin':h<16?'midi':h<22?'soir':'snack';
+  document.getElementById('f-desc').value=m?m.desc||'':'';
+  MACROS.forEach(k=>{document.getElementById('f-'+k).value=m?m[k]||0:''});
   document.getElementById('dlg-meal').showModal();
 }
 function saveMeal(){
-  (S.days[cur]=S.days[cur]||[]).push({id:uid(),moment:document.getElementById('f-moment').value,
-    desc:document.getElementById('f-desc').value.trim(),
-    kcal:num(document.getElementById('f-kcal').value),prot:num(document.getElementById('f-prot').value),
-    gluc:num(document.getElementById('f-gluc').value),lip:num(document.getElementById('f-lip').value)});
+  const v={moment:document.getElementById('f-moment').value,desc:document.getElementById('f-desc').value.trim()};
+  MACROS.forEach(k=>{v[k]=num(document.getElementById('f-'+k).value)});
+  const list=S.days[mealDay]=S.days[mealDay]||[], i=mealId?list.findIndex(x=>x.id===mealId):-1;
+  if(i>=0)list[i]=Object.assign({},list[i],v,{at:stamp(list[i].at)});
+  else list.push(Object.assign({id:uid()},v)); // ajout, ou repas supprimé ailleurs pendant la saisie
   save();document.getElementById('dlg-meal').close();renderDay();
 }
 function delMeal(id){S.days[cur]=(S.days[cur]||[]).filter(m=>m.id!==id);
@@ -457,15 +489,47 @@ function parsePaste(){
 }
 
 /* ---------- poids ---------- */
+const KG_ERR='Entre un poids entre 20 et 300 kg.';
+function setWeight(d,v){S.weights[d]=v;S.weightsAt[d]=stamp(S.weightsAt[d]);save();renderWeight()}
+function okKg(v){return v>=20&&v<=300}
 function saveWeight(){
   const v=num(document.getElementById('w-in').value); if(!v)return;
-  const d=today(); S.weights[d]=v; S.weightsAt[d]=stamp(S.weightsAt[d]); save(); document.getElementById('w-in').value=''; renderWeight();
+  if(!okKg(v)){alert(KG_ERR);return}
+  document.getElementById('w-in').value='';setWeight(today(),v);
+}
+let kgFilled=''; // valeur mise par l'appli, à ne pas confondre avec une saisie
+function openWeight(d){
+  const e=document.getElementById('p-date');e.max=today();e.value=d;
+  document.getElementById('p-kg').value=kgFilled='';
+  fillWeight();document.getElementById('dlg-weight').showModal();
+}
+/* Affiche la pesée du jour choisi, sans effacer un poids déjà tapé pour un jour vide */
+function fillWeight(){
+  const w=S.weights[document.getElementById('p-date').value], e=document.getElementById('p-kg');
+  if(w)e.value=kgFilled=String(w);
+  else if(e.value===kgFilled)e.value=kgFilled='';
+  document.getElementById('p-ttl').textContent=w?'Modifier la pesée':'Ajouter une pesée';
+  document.getElementById('p-del').style.display=w?'':'none';
+  document.getElementById('p-err').textContent='';
+}
+function saveWeightDlg(){
+  const d=document.getElementById('p-date').value, v=num(document.getElementById('p-kg').value), err=document.getElementById('p-err');
+  if(!d||d>today()){err.textContent='Choisis un jour, au plus tard aujourd\'hui.';return}
+  if(!okKg(v)){err.textContent=KG_ERR;return}
+  document.getElementById('dlg-weight').close();setWeight(d,v);
+}
+/* La date de modification reste : c'est elle qui transmet la suppression aux autres appareils */
+function delWeight(){
+  const d=document.getElementById('p-date').value;
+  delete S.weights[d];S.weightsAt[d]=stamp(S.weightsAt[d]);
+  save();document.getElementById('dlg-weight').close();renderWeight();
 }
 function renderWeight(){
   const ks=Object.keys(S.weights).sort();
   if(!ks.length){document.getElementById('w-list').innerHTML='<div class="empty">Aucune pesée</div>';
     document.getElementById('chart').innerHTML='';
-    document.getElementById('w-now').textContent='—';return}
+    document.getElementById('w-now').textContent='—';document.getElementById('w-when').textContent='aucune pesée';
+    document.getElementById('w-delta').textContent='—';document.getElementById('w-delta').className='delta';return}
   const last=ks[ks.length-1];
   document.getElementById('w-now').textContent=S.weights[last].toFixed(1)+' kg';
   document.getElementById('w-when').textContent=pretty(last).toLowerCase();
@@ -483,7 +547,8 @@ function renderWeight(){
     '<polyline points="'+pts.map(p=>p[0].toFixed(1)+','+p[1].toFixed(1)).join(' ')+'" fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+
     pts.map(p=>'<path d="M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'h.01" stroke="var(--amber3)" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>').join('');
   document.getElementById('w-list').innerHTML=ks.slice(-12).reverse().map(k=>
-    '<div class="wrow"><span>'+pretty(k)+'</span><span>'+S.weights[k].toFixed(1)+' kg</span></div>').join('');
+    '<button class="wrow" title="Modifier cette pesée" onclick="openWeight(\''+esc(k)+'\')"><span>'+pretty(k)+'</span><span>'+S.weights[k].toFixed(1)+' kg</span></button>').join('')+
+    '<div class="hint tip">Touche une pesée pour la modifier</div>';
 }
 function avgRange(ks,from,to){
   const l1=shift(today(),-from), l0=shift(today(),-to);
@@ -609,7 +674,8 @@ function canon(v){
 }
 function sameGoals(x,y){return GOALS.every(k=>x[k]===y[k])}
 /* a = cet appareil, b = l'autre côté. La modification la plus récente gagne ;
-   sans date (anciennes données), b gagne, sauf si ses objectifs sont ceux par défaut. */
+   sans date (anciennes données), b gagne, sauf si ses objectifs sont ceux par défaut.
+   Une date dans weightsAt sans poids dans weights = pesée supprimée. */
 function merge(a,b){
   if(!b||typeof b!=='object')return a;
   const dead={};
@@ -621,18 +687,21 @@ function merge(a,b){
              weights:Object.assign({},b.weights||{}),weightsAt:Object.assign({},b.weightsAt||{}),
              days:{},deleted:Object.keys(dead).slice(-800)};
   const wa=a.weights||{}, wta=a.weightsAt||{};
-  Object.keys(wa).forEach(d=>{
-    if(!(d in out.weights)||(wta[d]||0)>(out.weightsAt[d]||0)){
-      out.weights[d]=wa[d];
-      if(wta[d])out.weightsAt[d]=wta[d];else delete out.weightsAt[d];
-    }
+  new Set(Object.keys(wa).concat(Object.keys(wta))).forEach(d=>{
+    const t1=wta[d]||0, t2=out.weightsAt[d]||0;
+    if(!(t1>t2||(t1===t2&&!(d in out.weights)&&!t2)))return;
+    if(d in wa)out.weights[d]=wa[d];else delete out.weights[d];
+    if(t1)out.weightsAt[d]=t1;else delete out.weightsAt[d];
   });
   const da=a.days||{}, db=b.days||{};
   const dates=new Set(Object.keys(da).concat(Object.keys(db)));
   dates.forEach(d=>{
-    const seen={},list=[];
+    const pos={},list=[];
     (db[d]||[]).concat(da[d]||[]).forEach(m=>{
-      if(!m||!m.id||seen[m.id]||dead[m.id])return;seen[m.id]=1;list.push(m);});
+      if(!m||!m.id||dead[m.id])return;
+      if(!(m.id in pos)){pos[m.id]=list.length;list.push(m)}
+      else if((m.at||0)>(list[pos[m.id]].at||0))list[pos[m.id]]=m; // même repas, version plus récente
+    });
     if(list.length)out.days[d]=list;
   });
   return out;
