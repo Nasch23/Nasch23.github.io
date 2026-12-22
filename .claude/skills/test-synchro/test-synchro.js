@@ -21,6 +21,7 @@ function dev(h,init){const els={},ls={'seche-gh':JSON.stringify({repo:'a/b',path
  return {els,clock,run:x=>vm.runInContext(x,c),set:(i,v)=>{(els[i]??=el()).value=v}}}
 const idle=()=>new Promise(r=>setTimeout(r,120));
 const goals=(d,p)=>{for(const[k,v]of Object.entries({prot:p,kcal:2000,gluc:200,lip:60}))d.set('s-'+k,v);d.run('saveGoals()')};
+const imp=t=>'importText('+JSON.stringify(t)+')';
 const T={
  async 'nouvel appareil garde les objectifs distants'(){const h=hub(),a=dev(h);await idle();goals(a,180);await idle();const b=dev(h);await idle();assert.equal(b.run('S.goals.prot'),180);assert.equal(h.data().goals.prot,180)},
  async 'objectif et pesee : le plus recent gagne'(){const h=hub(),a=dev(h),b=dev(h);await idle();goals(a,170);a.set('w-in','80');a.run('saveWeight()');await idle();b.run('syncNow()');await idle();goals(b,190);b.set('w-in','79');b.run('saveWeight()');await idle();a.run('syncNow()');await idle();
@@ -50,6 +51,28 @@ const T={
   b.set('w-in','81');b.run('saveWeight()');await idle();a.run('syncNow()');await idle();assert.equal(a.run('S.weights[today()]'),81)},
  async 'ancienne pesee sans date supprimable'(){const h=hub();h.text=JSON.stringify({weights:{'2026-12-01':81},days:{},deleted:[]});h.rev=1;const a=dev(h),b=dev(h);await idle();a.run("openWeight('2026-12-01')");a.run('delWeight()');await idle();b.run('syncNow()');await idle();for(const d of[a,b])assert.equal(d.run("S.weights['2026-12-01']"),undefined)},
  async 'pesee aberrante ou future refusee'(){const h=hub(),a=dev(h);await idle();a.run('openWeight(today())');a.set('p-kg','798');a.run('saveWeightDlg()');assert.equal(a.run('Object.keys(S.weights).length'),0);a.set('p-kg','79.8');a.set('p-date',a.run('shift(today(),1)'));a.run('saveWeightDlg()');assert.equal(a.run('Object.keys(S.weights).length'),0)},
+ async 'collage : reponse de Claude ajoutee directement'(){const h=hub(),a=dev(h);await idle();
+  a.run(imp("Voilà tes repas :\n\n```\nmatin | skyr 150 g, avoine | 420 kcal | 32 p | 58 g | 7 l\n- **Midi** | riz poulet | 1 250 kcal | 62,5 p | 90 g | 21 l\n```\nBon appétit !"));
+  const l=JSON.parse(a.run('JSON.stringify(S.days[cur])')).map(m=>[m.moment,m.desc,m.kcal,m.prot,m.gluc,m.lip]);
+  assert.deepEqual(l,[['matin','skyr 150 g, avoine',420,32,58,7],['midi','riz poulet',1250,62.5,90,21]]);await idle();assert.equal(Object.values(h.data().days)[0].length,2)},
+ async 'collage : tableau, unites completes, total ignore'(){const h=hub(),a=dev(h);await idle();
+  a.run(imp("| Moment | Repas | Calories | Protéines | Glucides | Lipides |\n|---|:---|---|---|---|---|\n| Dîner | pâtes | 700 kcal | 48 g prot | 62 g gluc | 18 g lip |\n| Goûter | pomme | 80 | 0 | 20 | 0 |\n| Total | | 780 kcal | 48 g | 82 g | 18 g |"));
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(S.days[cur])')).map(m=>[m.moment,m.desc,m.kcal,m.prot,m.gluc,m.lip]),[['soir','pâtes',700,48,62,18],['snack','pomme',80,0,20,0]])},
+ async 'collage : autre jour et poids'(){const h=hub(),a=dev(h);await idle();
+  a.run(imp("hier | soir | pizza | 900 kcal | 35 p | 110 g | 32 l\npoids | 79,4 kg\nhier | poids | 79.8"));
+  assert.equal(a.run('S.days[shift(today(),-1)][0].desc'),'pizza');assert.equal(a.run('(S.days[today()]||[]).length'),0);assert.equal(a.run('S.weights[today()]'),79.4);assert.equal(a.run('S.weights[shift(today(),-1)]'),79.8)},
+ async 'collage : moment absent ou auto, heure actuelle'(){const h=hub(),a=dev(h);await idle();const d=new Date();d.setHours(13,0,0,0);a.clock.t=+d;
+  a.run(imp("auto | riz | 300 kcal | 6 p | 65 g | 1 l\noeufs | 150 kcal | 13 p | 1 g | 10 l"));assert.deepEqual(JSON.parse(a.run('JSON.stringify(S.days[cur])')).map(m=>[m.moment,m.desc]),[['midi','riz'],['midi','oeufs']])},
+ async 'collage : texte libre demande une verification'(){const h=hub(),a=dev(h);await idle();const t="Ce midi, sandwich au thon : environ 620 kcal, 48 g de protéines, 62 g de glucides et 18 g de lipides.";
+  a.run(imp(t));assert.equal(a.run('(S.days[cur]||[]).length'),0);assert.equal(a.els['f-paste'].value,t);a.run('parsePaste()');
+  assert.deepEqual(JSON.parse(a.run('JSON.stringify(S.days[cur])')).map(m=>[m.moment,m.kcal,m.prot,m.gluc,m.lip]),[['midi',620,48,62,18]])},
+ async 'collage : rien de reconnu, rien ajoute ni affiche'(){const h=hub(),a=dev(h);await idle();for(const t of['motdepasse123','a | b','midi | x | plein | 3 p','demain | midi | x | 99999 kcal | 1 p | 1 g | 1 l'])a.run(imp(t));assert.equal(a.run('Object.keys(S.days).length'),0);a.run(imp('motdepasse123'));assert.equal(a.els['f-paste'].value,'')},
+ async 'collage : ligne douteuse, rien ajoute sans accord'(){const h=hub(),a=dev(h);await idle();a.run(imp("midi | riz | 300 kcal | 6 p | 65 g | 1 l\nsoir | soupe | je ne sais pas"));assert.equal(a.run('(S.days[cur]||[]).length'),0);assert.match(a.els['f-paste'].value,/soupe/)},
+ async 'collage : deja colle, pas de doublon'(){const h=hub(),a=dev(h);await idle();const t="midi | riz | 300 kcal | 6 p | 65 g | 1 l";a.run('confirm=()=>false;'+imp(t));a.run(imp(t));assert.equal(a.run('S.days[cur].length'),1);a.run('confirm=()=>true;'+imp(t));assert.equal(a.run('S.days[cur].length'),2)},
+ async 'collage : annuler, y compris apres une synchro'(){const h=hub(),a=dev(h);await idle();a.set('w-in','80');a.run('saveWeight()');await idle();
+  a.run(imp("midi | riz | 300 kcal | 6 p | 65 g | 1 l\npoids | 79\nhier | poids | 81")+';undoKeep=undoFn');await idle();assert.equal(a.run('S.days[cur].length'),1);a.run('undoKeep()');await idle();const b=dev(h);await idle();
+  for(const d of[a,b]){assert.equal(d.run('(S.days[cur]||[]).length'),0);assert.equal(d.run('S.weights[today()]'),80);assert.equal(d.run('S.weights[shift(today(),-1)]'),undefined)}},
+ async 'consigne donnee a Claude : son exemple est reconnu'(){const h=hub(),a=dev(h);await idle();const r=JSON.parse(a.run('JSON.stringify(parseText(CONSIGNE))'));assert.equal(r.bad.length,0);assert.ok(r.meals.length>=2);assert.ok(r.weights.length>=1);a.run('importText(CONSIGNE)');assert.equal(a.run('Object.keys(S.days).length'),0)},
 };
 (async()=>{
   const res=await Promise.all(Object.entries(T).map(async([n,f])=>{

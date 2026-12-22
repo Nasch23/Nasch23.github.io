@@ -144,6 +144,15 @@
   .copy{font-size:14px;color:var(--cream);overflow-wrap:anywhere;border-left:3px solid var(--terra);padding:2px 0 2px 12px;margin-top:8px}
   .warn{font-size:14px;line-height:1.55;color:var(--cream);border-left:3px solid var(--terra);padding:2px 0 2px 12px;margin-top:14px}
   .hide{display:none}
+  #toast{position:fixed;left:50%;translate:-50% 0;bottom:calc(84px + var(--safe-b));z-index:12;width:min(calc(100% - 28px),500px);
+    display:none;align-items:center;justify-content:space-between;gap:12px;background:var(--cream);color:var(--night);
+    border-radius:20px;padding:6px 8px 6px 18px;font-size:15px;font-weight:700;line-height:1.35}
+  #toast button{min-height:44px;padding:0 12px;font-weight:800;color:#7d3413;text-decoration:underline;text-underline-offset:4px}
+  #c-prev{margin-top:10px;white-space:pre-line}
+  #c-prev:empty{display:none}
+  details{margin-top:8px}
+  summary{min-height:44px;display:flex;align-items:center;justify-content:center;cursor:pointer;font-weight:700;color:#f2c48a}
+  #consigne{white-space:pre-line}
   @media (hover:hover){
     .btn:hover{color:var(--bright)}
     .btn.primary:hover{background:#e68a4c;color:var(--night)}
@@ -226,9 +235,9 @@
     </div>
 
     <div class="card" id="meals"></div>
-    <button class="btn primary wide" onclick="openMeal()">+ Ajouter un repas</button>
+    <button class="btn primary wide" onclick="pasteClaude()">Coller depuis Claude</button>
     <div style="height:10px"></div>
-    <button class="btn wide" onclick="openPaste()">Coller une ligne de Claude</button>
+    <button class="btn wide" onclick="openMeal()">Ajouter à la main</button>
   </section>
 
   <!-- ========== POIDS ========== -->
@@ -317,12 +326,16 @@
     </div>
 
     <div class="card">
-      <h2 class="sec">Format des lignes de Claude</h2>
-      <div class="copy">midi | sandwich thon-œuf + Ipro | 620 kcal | 48 p | 62 g | 18 l</div>
-      <div class="hint" style="margin-top:8px">Tu peux en coller plusieurs d'un coup, une par ligne.</div>
+      <h2 class="sec">Dicter ses repas à Claude</h2>
+      <div class="hint">Dans l'appli Claude, crée un projet « Sèche » et colle cette consigne dans ses instructions. Ensuite : dicte ton repas dans ce projet, copie la réponse, puis touche « Coller depuis Claude » ici.</div>
+      <div style="height:12px"></div>
+      <button class="btn primary wide" id="c-btn" onclick="copyConsigne()">Copier la consigne</button>
+      <details><summary>Voir la consigne</summary><div class="copy" id="consigne"></div></details>
     </div>
   </section>
 </main>
+
+<div id="toast"><span id="toast-t" role="status"></span><button id="toast-b" onclick="undoLast()">Annuler</button></div>
 
 <nav class="tabs" aria-label="Écrans">
   <button data-v="jour" class="on" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12z"/></svg>Jour</button>
@@ -363,12 +376,13 @@
   <button class="btn wide danger" onclick="delWeight()">Supprimer cette pesée</button></div>
 </dialog>
 
-<dialog id="dlg-paste">
-  <div class="row"><strong>Coller</strong><button class="del" aria-label="Fermer" onclick="document.getElementById('dlg-paste').close()"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button></div>
-  <label>Une ligne par repas</label>
-  <textarea id="f-paste" style="min-height:130px" placeholder="midi | sandwich thon-œuf + Ipro | 620 kcal | 48 p | 62 g | 18 l"></textarea>
+<dialog id="dlg-paste" aria-labelledby="c-ttl">
+  <div class="row"><strong id="c-ttl">Coller depuis Claude</strong><button class="del" aria-label="Fermer" onclick="document.getElementById('dlg-paste').close()"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button></div>
+  <label for="f-paste">Réponse de Claude</label>
+  <textarea id="f-paste" style="min-height:130px" oninput="previewPaste()" onpaste="setTimeout(autoPaste)" placeholder="midi | sandwich thon-œuf + Ipro | 620 kcal | 48 p | 62 g | 18 l"></textarea>
+  <div class="hint" id="c-prev" role="status"></div>
   <div style="height:14px"></div>
-  <button class="btn primary wide" onclick="parsePaste()">Ajouter au jour</button>
+  <button class="btn primary wide" id="c-ok" onclick="parsePaste()">Ajouter</button>
 </dialog>
 
 <script>
@@ -471,11 +485,11 @@ const MACROS=['kcal','prot','gluc','lip'];
 function openMeal(id){
   rollDay();
   mealDay=cur;
-  const m=id?(S.days[cur]||[]).find(x=>x.id===id):null, h=new Date().getHours();
+  const m=id?(S.days[cur]||[]).find(x=>x.id===id):null;
   mealId=m?id:null;
   document.getElementById('m-ttl').textContent=m?'Modifier le repas':'Ajouter un repas';
   document.getElementById('m-ok').textContent=m?'Enregistrer':'Ajouter';
-  document.getElementById('f-moment').value=m?m.moment:h<11?'matin':h<16?'midi':h<22?'soir':'snack';
+  document.getElementById('f-moment').value=m?m.moment:nowMoment();
   document.getElementById('f-desc').value=m?m.desc||'':'';
   MACROS.forEach(k=>{document.getElementById('f-'+k).value=m?m[k]||0:''});
   document.getElementById('dlg-meal').showModal();
@@ -488,27 +502,177 @@ function saveMeal(){
   else list.push(Object.assign({id:uid()},v)); // ajout, ou repas supprimé ailleurs pendant la saisie
   save();document.getElementById('dlg-meal').close();renderDay();
 }
-function delMeal(id){S.days[cur]=(S.days[cur]||[]).filter(m=>m.id!==id);
+function dropMeal(d,id){S.days[d]=(S.days[d]||[]).filter(m=>m.id!==id);
   S.deleted=S.deleted||[];if(S.deleted.indexOf(id)===-1)S.deleted.push(id);
-  if(S.deleted.length>800)S.deleted=S.deleted.slice(-800);
-  save();renderDay()}
-function openPaste(){rollDay();document.getElementById('f-paste').value='';document.getElementById('dlg-paste').showModal()}
-function parsePaste(){
-  let n=0;
-  document.getElementById('f-paste').value.split('\n').forEach(line=>{
-    if(!line.trim())return;
-    const p=line.split('|').map(s=>s.trim());
-    if(p.length<3)return;
-    const mo=(p[0].toLowerCase().match(/matin|midi|soir|snack|extra/)||['snack'])[0];
-    const vals=p.slice(2).join(' | '); // sans la description, qui peut contenir « 150 g »
-    const pick=re=>{const m=vals.match(re);return m?num(m[1]):0};
-    (S.days[cur]=S.days[cur]||[]).push({id:uid(),moment:mo==='extra'?'snack':mo,desc:p[1],
-      kcal:pick(/([\d.,]+)\s*k?cal/i),prot:pick(/([\d.,]+)\s*(?:g\s*)?p\b/i),
-      gluc:pick(/([\d.,]+)\s*(?:g\s*)?g\b/i),lip:pick(/([\d.,]+)\s*(?:g\s*)?l\b/i)});
-    n++;
+  if(S.deleted.length>800)S.deleted=S.deleted.slice(-800)}
+function delMeal(id){dropMeal(cur,id);save();renderDay()}
+
+/* ---------- collage depuis Claude ---------- */
+const CONSIGNE=`Tu notes mes repas pour mon appli de suivi. Je te dicte ce que j'ai mangé, avec parfois des hésitations ou des mots mal reconnus : comprends l'intention.
+
+Réponds uniquement avec une ligne par repas, exactement comme ces exemples, sans phrase avant ou après, sans total et sans tableau :
+midi | sandwich thon-œuf | 620 kcal | 48 p | 62 g | 18 l
+hier | soir | pâtes bolognaise | 780 kcal | 38 p | 95 g | 24 l
+poids | 79,4
+
+Règles :
+- Le moment est matin, midi, soir ou snack. Si je ne le précise pas, écris auto.
+- p, g et l sont les protéines, glucides et lipides en grammes, pour toute la portion mangée.
+- Si ce n'était pas aujourd'hui, commence la ligne par hier, avant-hier ou la date (21/12).
+- Regroupe sur une seule ligne tout ce que je mange au même moment. La description fait 8 mots maximum.
+- Si je ne donne pas les quantités, estime une portion courante sans me poser de question.
+- Si je te donne mon poids, ajoute la ligne poids.
+- Si je corrige quelque chose, redonne seulement les lignes de ce que je viens de dicter, corrigées.
+- Ne redonne jamais les repas des messages précédents.`;
+
+const NUM='\\d+(?:[ \\u00a0\\u202f]\\d{3})*(?:[.,]\\d+)?';
+function toNum(t){const m=String(t).match(new RegExp(NUM));return m?num(m[0].replace(/[\s\u00a0\u202f]/g,'')):null}
+function nowMoment(){const h=new Date().getHours();return h<11?'matin':h<16?'midi':h<22?'soir':'snack'}
+/* Nom du moment, ou null si le texte n'en est pas un */
+function momentOf(t){
+  const m=t.toLowerCase().match(/^(?:ce |cet |le |au )?(petit[- ]d[ée]j\S*|matin|midi|d[ée]jeuner|d[ée]j|go[uû]ter|collation|snack|extra|entre les repas|apr[eè]s-midi|soir|d[iî]ner|auto)(?![a-zà-ÿ])/);
+  if(!m)return null;
+  const w=m[1];
+  return w==='auto'?nowMoment():/^petit|matin/.test(w)?'matin':/midi$/.test(w)&&w!=='midi'?'snack':/^d[ée]j|midi/.test(w)?'midi':/soir|ner$/.test(w)?'soir':'snack';
+}
+/* Date écrite en début de ligne : null si ce n'est pas une date, false si elle est impossible ou future */
+function dayOf(t){
+  const w=t.toLowerCase().trim();
+  if(/^aujourd.hui$/.test(w))return today();
+  if(w==='hier')return shift(today(),-1);
+  if(/^avant[- ]hier$/.test(w))return shift(today(),-2);
+  if(w==='demain')return false;
+  let y,mo,d,m;
+  if(m=w.match(/^(\d{4})-(\d\d?)-(\d\d?)$/))[,y,mo,d]=m.map(Number);
+  else if(m=w.match(/^(\d\d?)\/(\d\d?)(?:\/(\d{2}|\d{4}))?$/)){
+    d=+m[1];mo=+m[2];y=m[3]?+m[3]+(m[3].length===2?2000:0):+today().slice(0,4);
+    if(!m[3]&&iso(new Date(y,mo-1,d,12))>today())y--;
+  }else return null;
+  const D=new Date(y,mo-1,d,12);
+  return D.getMonth()===mo-1&&D.getDate()===d&&iso(D)<=today()?iso(D):false;
+}
+/* « 48 p », « 48 g prot », « P : 48 g »… => nom de la macro */
+function macroOf(cell){
+  const w=' '+cell.toLowerCase().replace(/[^a-zà-ÿ]+/g,' ')+' ';
+  return /cal/.test(w)?'kcal':/ p | prot/.test(w)?'prot':/ l | lip| gras| mati/.test(w)?'lip':/ g | gluc/.test(w)?'gluc':'';
+}
+function okMeal(m){return m.kcal>0&&m.kcal<=10000&&[m.prot,m.gluc,m.lip].every(x=>x>=0&&x<=1000)}
+/* Lit la réponse de Claude : { meals, weights, bad: lignes douteuses, free: texte libre à vérifier } */
+function parseText(txt){
+  const r={meals:[],weights:[],bad:[],free:false};
+  String(txt).split(/\r?\n/).forEach(raw=>{
+    const line=raw.replace(/[*_`]/g,'').replace(/^[\s>•–-]+/,'').trim();
+    if(!line)return;
+    if(line.indexOf('|')<0){freeLine(line,r);return}
+    const c=line.replace(/^\|/,'').replace(/\|$/,'').split('|').map(x=>x.trim());
+    if(c.every(x=>/^[:\s-]*$/.test(x))||/^total/i.test(c[0])||!/\d/.test(line)&&/calories|kcal|moment/i.test(line))return;
+    let d=dayOf(c[0]);
+    if(d===null)d=cur;else c.shift();
+    if(d&&c.length&&/^(poids|pes[ée]e)$/i.test(c[0])){
+      const kg=toNum(c[1]||'');
+      if(okKg(kg))r.weights.push({d:d,kg:kg});else r.bad.push(line);
+      return;
+    }
+    let mo=c.length?momentOf(c[0]):null;
+    if(mo||c.length>2&&macroOf(c[1])===''&&!/^\d/.test(c[1]))c.shift();
+    const m={moment:mo||nowMoment(),desc:(c.shift()||'').slice(0,200),kcal:0,prot:0,gluc:0,lip:0};
+    const nums=c.filter(x=>toNum(x)!==null), names=nums.map(macroOf);
+    if(nums.length===4&&names.every(n=>!n))names.splice(0,4,...MACROS); // tableau sans unités
+    nums.forEach((x,i)=>{if(names[i])m[names[i]]=toNum(x)});
+    if(d&&m.desc&&names.filter(Boolean).length>1&&okMeal(m))r.meals.push({d:d,m:m});else r.bad.push(line);
   });
-  if(!n){alert('Aucune ligne reconnue. Format : moment | description | 620 kcal | 48 p | 62 g | 18 l');return}
-  save();document.getElementById('dlg-paste').close();renderDay();
+  return r;
+}
+/* Phrase normale contenant des kcal et au moins une macro */
+function freeLine(line,r){
+  if(/^total/i.test(line)||/reste|objectif/i.test(line))return;
+  const get=w=>{
+    const after=line.match(new RegExp('(?:'+w+')[a-zà-ÿ]*\\s*:\\s*('+NUM+')','i'));
+    const before=line.match(new RegExp('('+NUM+')\\s*(?:g(?:rammes?)?\\s*)?(?:de |d.)?(?:'+w+')','i'));
+    const m=after||before;return m?{v:toNum(m[1]),i:m.index}:null};
+  const k=get('k?cal'),p=get('prot'),g=get('gluc'),l=get('lip|matières grasses');
+  if(!k||!(p||g||l))return;
+  const head=line.slice(0,Math.min(...[k,p,g,l].filter(Boolean).map(x=>x.i))).replace(/^(?:ce |le |au )/i,'');
+  const mo=momentOf(head);
+  const desc=(mo?head.replace(/^\S+/,''):head).replace(/^[\s,:-]+/,'').replace(/[\s,:(~≈-]*(?:environ|soit|=)?[\s,:(~≈-]*$/i,'').slice(0,200)||'repas';
+  const m={moment:mo||nowMoment(),desc:desc,kcal:k.v,prot:p?p.v:0,gluc:g?g.v:0,lip:l?l.v:0};
+  if(okMeal(m)){r.meals.push({d:cur,m:m});r.free=true}
+}
+
+/* Un geste : lit ce qui est copié et l'ajoute. Sans accès au presse-papiers, ouvre la fenêtre. */
+async function pasteClaude(){
+  rollDay();
+  let t='';
+  try{t=await navigator.clipboard.readText()}catch(e){}
+  if(t.trim())importText(t);else openPaste('');
+}
+function found(r){return r.meals.length+r.weights.length}
+/* Ajoute directement si tout est clair, sinon demande de vérifier */
+function importText(t){
+  if(t.indexOf(CONSIGNE.slice(0,60))>=0){openPaste('','C\'est la consigne que tu as copiée. Colle-la dans ton projet Claude, puis copie sa réponse.');return false}
+  const r=parseText(t);
+  if(found(r)&&!r.bad.length&&!r.free)return applyPaste(r);
+  // rien de reconnu : on n'affiche pas ce qui était copié, ça peut être privé
+  openPaste(found(r)?t:'',found(r)?'':'Je n\'ai pas trouvé de repas dans ce que tu as copié. Copie la réponse de Claude, puis colle-la ici.');
+  return false;
+}
+function openPaste(t,msg){
+  rollDay();
+  document.getElementById('f-paste').value=t||'';
+  previewPaste();
+  if(msg)document.getElementById('c-prev').textContent=msg;
+  const d=document.getElementById('dlg-paste');if(!d.open)d.showModal();
+}
+function mealLine(x){return pretty(x.d)+', '+(x.m.moment==='snack'?'extra':x.m.moment)+' : '+x.m.desc+', '+Math.round(x.m.kcal)+' kcal, '+Math.round(x.m.prot)+' g prot, '+Math.round(x.m.gluc)+' g gluc, '+Math.round(x.m.lip)+' g lip'}
+function previewPaste(){
+  const t=document.getElementById('f-paste').value, r=parseText(t), out=[];
+  r.meals.forEach(x=>out.push('✓ '+mealLine(x)));
+  r.weights.forEach(x=>out.push('✓ '+pretty(x.d)+', poids : '+x.kg+' kg'));
+  r.bad.forEach(x=>out.push('Pas compris, sera ignoré : '+x));
+  if(t.trim()&&!out.length)out.push('Aucun repas reconnu pour l\'instant.');
+  document.getElementById('c-prev').textContent=out.join('\n');
+  document.getElementById('c-ok').disabled=!found(r);
+}
+/* Collé à la main dans la fenêtre : si tout est clair, pas besoin de valider */
+function autoPaste(){
+  const r=parseText(document.getElementById('f-paste').value);
+  if(found(r)&&!r.bad.length&&!r.free)applyPaste(r);
+}
+function parsePaste(){const r=parseText(document.getElementById('f-paste').value);if(found(r))applyPaste(r)}
+function applyPaste(r){
+  const same=x=>(S.days[x.d]||[]).some(o=>o.moment===x.m.moment&&o.desc===x.m.desc&&MACROS.every(k=>o[k]===x.m[k]));
+  if(r.meals.length&&r.meals.every(same)&&!confirm('C\'est déjà noté. L\'ajouter une deuxième fois ?')){document.getElementById('dlg-paste').close();return false}
+  const ids=[], old=[];
+  r.meals.forEach(x=>{const m=Object.assign({id:uid()},x.m);(S.days[x.d]=S.days[x.d]||[]).push(m);ids.push([x.d,m.id])});
+  r.weights.forEach(x=>{old.push([x.d,S.weights[x.d]]);S.weights[x.d]=x.kg;S.weightsAt[x.d]=stamp(S.weightsAt[x.d])});
+  save();document.getElementById('dlg-paste').close();render();
+  const n=r.meals.length, k=Math.round(r.meals.reduce((a,x)=>a+x.m.kcal,0)), days=[...new Set(r.meals.concat(r.weights).map(x=>x.d))], txt=[];
+  if(n)txt.push((n>1?n+' repas ajoutés':'Repas ajouté')+' : '+k+' kcal');
+  if(r.weights.length)txt.push('poids noté');
+  toast(txt.join(', ')+(days.length===1&&days[0]===cur?'':' ('+days.map(d=>pretty(d).toLowerCase()).join(', ')+')'),()=>{
+    ids.forEach(x=>dropMeal(x[0],x[1]));
+    old.reverse().forEach(x=>{if(x[1]===undefined)delete S.weights[x[0]];else S.weights[x[0]]=x[1];S.weightsAt[x[0]]=stamp(S.weightsAt[x[0]])});
+    save();render();
+  });
+  return true;
+}
+
+let undoFn=null, toastTimer=null;
+function toast(t,undo){
+  clearTimeout(toastTimer);undoFn=undo;
+  document.getElementById('toast-t').textContent=t;
+  document.getElementById('toast').style.display='flex';
+  toastTimer=setTimeout(hideToast,10000);
+}
+function hideToast(){clearTimeout(toastTimer);undoFn=null;document.getElementById('toast').style.display='none';document.getElementById('toast-t').textContent=''}
+function undoLast(){const f=undoFn;hideToast();if(f)f()}
+
+document.getElementById('consigne').textContent=CONSIGNE;
+async function copyConsigne(){
+  const b=document.getElementById('c-btn');
+  try{await navigator.clipboard.writeText(CONSIGNE);b.textContent='Consigne copiée'}
+  catch(e){b.textContent='Copie impossible : ouvre « Voir la consigne »'}
+  setTimeout(()=>{b.textContent='Copier la consigne'},3000);
 }
 
 /* ---------- poids ---------- */
