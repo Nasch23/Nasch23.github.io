@@ -1,6 +1,6 @@
 /* Service worker — coquille de l'appli en cache, données jamais touchées */
-const CACHE = 'seche-v3';
-const SHELL = ['./', './index.html', './manifest.json'];
+const CACHE = 'seche-v4';
+const SHELL = ['./', './index.html', './manifest.json', './fonts/jetbrains-mono.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
