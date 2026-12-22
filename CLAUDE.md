@@ -14,9 +14,14 @@ Site perso de Nasch et appli de suivi « Sèche ». Répondre en français ; tex
 - Une branche par changement. Demander l'accord de Nasch avant de fusionner ou de pousser sur `main`.
 - Après la mise en ligne, vérifier que la page servie est bien la nouvelle.
 
+## Navigateurs
+
+Nasch utilise Sèche sur iPhone : tout doit marcher dans Safari iOS et en appli ajoutée à l'écran d'accueil.
+Les nouveautés web sont permises si la page reste utilisable sans elles.
+
 ## Appli Sèche
 
-- À chaque modification publiée, augmenter `CACHE` dans `seche/sw.js` (`seche-v4`, puis `seche-v5`…).
+- À chaque modification publiée, augmenter `CACHE` dans `seche/sw.js` (`seche-v5`, puis `seche-v6`…).
 - L'appli doit marcher sans réseau : aucune ressource externe, tout nouveau fichier va dans `SHELL`.
 - Données dans `localStorage` : `seche-v1` (suivi) et `seche-gh` (réglages de synchro, dont le jeton). Ne pas renommer ces clés.
 - Les données déjà enregistrées, locales ou distantes, doivent toujours rester lisibles. Un nouveau champ a une valeur par défaut.
