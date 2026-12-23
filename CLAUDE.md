@@ -29,6 +29,7 @@ Les nouveautés web sont permises si la page reste utilisable sans elles.
 - Objectifs et pesées portent une date de modification (`goalsAt`, `weightsAt`) : la mettre à jour avec `stamp()`.
 - Un repas ajouté ou modifié reçoit une date `at`, avec `stamp()`.
 - Une pesée supprimée garde sa date dans `weightsAt` : c'est ce qui transmet la suppression aux autres appareils.
+- `fib` (fibres) absent ou `null` dans un repas veut dire « pas noté », pas zéro : ces repas sont exclus des moyennes.
 - Un repas supprimé laisse son `id` dans `deleted`, sinon il revient à la synchro suivante.
 - Un fichier distant illisible n'est jamais écrasé.
 - « Mes habituels » est calculé depuis les repas notés (`habits()`), sans stockage à part. La portion est dans la description : « (½) » ou « (×2) ».

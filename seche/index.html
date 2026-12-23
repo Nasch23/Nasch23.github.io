@@ -20,7 +20,7 @@
     --bg:#1f110c; --night:#1c0f0a; --soft:#3b2019; --line:#4a2a1f;
     --txt:#f6e2bf; --dim:#cda677; --bright:#fff3dc;
     --amber:#f0a04b; --terra:#d9783a; --cream:#f0cf8a;
-    --prot:#f0a04b; --kcal:#f0cf8a; --gluc:#8fb0a0; --lip:#e07a62;
+    --prot:#f0a04b; --kcal:#f0cf8a; --gluc:#8fb0a0; --lip:#e07a62; --fib:#c093b4;
     --ease:cubic-bezier(.22,1,.36,1);
     --font:'Nunito',ui-rounded,system-ui,-apple-system,'Segoe UI',sans-serif;
     --safe-t: env(safe-area-inset-top, 0px);
@@ -84,7 +84,7 @@
   .bar .t{display:flex;justify-content:space-between;font-size:15px;margin-bottom:6px}
   .track{height:8px;background:var(--soft);border-radius:99px;overflow:hidden}
   .fill{height:100%;border-radius:99px;transition:width .6s var(--ease)}
-  #b-gluc{background:var(--gluc)} #b-lip{background:var(--lip)}
+  #b-gluc{background:var(--gluc)} #b-lip{background:var(--lip)} #b-fib{background:var(--fib)}
 
   /* ---------- listes ---------- */
   .meal{padding:11px 0;display:flex;gap:12px;align-items:flex-start}
@@ -118,8 +118,9 @@
   .err{font-size:14px;color:var(--lip);margin-top:10px}
   .err:empty{display:none}
   .danger{color:var(--lip)}
-  .grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .grid4 input{padding:10px 8px}
+  .grid5{display:grid;grid-template-columns:repeat(6,1fr);gap:0 8px}
+  .grid5>*{grid-column:span 2}
+  .grid5>:nth-child(-n+2){grid-column:span 3}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px 14px}
   .cell .l{font-size:14px;color:var(--dim)}
   .cell .v{font-size:29px;font-weight:800;letter-spacing:-.01em;line-height:1.2}
@@ -235,6 +236,10 @@
         <div class="t"><span>Lipides</span><span id="n-lip">0 g</span></div>
         <div class="track"><div class="fill" id="b-lip" style="width:0%"></div></div>
       </div>
+      <div class="bar">
+        <div class="t"><span>Fibres</span><span id="n-fib">0 g</span></div>
+        <div class="track"><div class="fill" id="b-fib" style="width:0%"></div></div>
+      </div>
     </div>
 
     <div class="card" id="meals"></div>
@@ -303,6 +308,7 @@
       <label>Calories (kcal)</label><input id="s-kcal" type="number" inputmode="numeric">
       <label>Repère glucides (g)</label><input id="s-gluc" type="number" inputmode="numeric">
       <label>Repère lipides (g)</label><input id="s-lip" type="number" inputmode="numeric">
+      <label>Repère fibres (g)</label><input id="s-fib" type="number" inputmode="numeric">
       <div style="height:14px"></div>
       <button class="btn primary wide" onclick="saveGoals()">Enregistrer</button>
     </div>
@@ -362,11 +368,12 @@
   </select>
   <label for="f-desc">Quoi (description courte)</label>
   <textarea id="f-desc" placeholder="spätzle + lardons, boîte de thon"></textarea>
-  <div class="grid4">
+  <div class="grid5">
     <div><label for="f-kcal">kcal</label><input id="f-kcal" type="text" inputmode="decimal" autocomplete="off"></div>
     <div><label for="f-prot">prot</label><input id="f-prot" type="text" inputmode="decimal" autocomplete="off"></div>
     <div><label for="f-gluc">gluc</label><input id="f-gluc" type="text" inputmode="decimal" autocomplete="off"></div>
     <div><label for="f-lip">lip</label><input id="f-lip" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="f-fib">fibres</label><input id="f-fib" type="text" inputmode="decimal" autocomplete="off"></div>
   </div>
   <div style="height:16px"></div>
   <button class="btn primary wide" id="m-ok" onclick="saveMeal()">Ajouter</button>
@@ -396,7 +403,7 @@
 <dialog id="dlg-paste" aria-labelledby="c-ttl">
   <div class="row"><strong id="c-ttl">Coller depuis Claude</strong><button class="del" aria-label="Fermer" onclick="document.getElementById('dlg-paste').close()"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg></button></div>
   <label for="f-paste">Réponse de Claude</label>
-  <textarea id="f-paste" style="min-height:130px" oninput="previewPaste()" onpaste="setTimeout(autoPaste)" placeholder="midi | sandwich thon-œuf + Ipro | 620 kcal | 48 p | 62 g | 18 l"></textarea>
+  <textarea id="f-paste" style="min-height:130px" oninput="previewPaste()" onpaste="setTimeout(autoPaste)" placeholder="midi | sandwich thon-œuf + Ipro | 620 kcal | 48 p | 62 g | 18 l | 6 f"></textarea>
   <div class="hint" id="c-prev" role="status"></div>
   <div style="height:14px"></div>
   <button class="btn primary wide" id="c-ok" onclick="parsePaste()">Ajouter</button>
@@ -404,10 +411,12 @@
 
 <script>
 const KEY='seche-v1', GHKEY='seche-gh';
-const DEF={goals:{prot:160,kcal:2100,gluc:220,lip:65},goalsAt:0,weights:{},weightsAt:{},days:{},deleted:[]};
+const DEF={goals:{prot:160,kcal:2100,gluc:220,lip:65,fib:30},goalsAt:0,weights:{},weightsAt:{},days:{},deleted:[]};
 let S=load(), view='jour', cur=today(), lastDay=cur, syncTimer=null, syncing=false, syncAgain=false, syncErr='';
 
-function load(){try{return Object.assign({},JSON.parse(JSON.stringify(DEF)),JSON.parse(localStorage.getItem(KEY))||{})}catch(e){return JSON.parse(JSON.stringify(DEF))}}
+function load(){try{const s=Object.assign({},JSON.parse(JSON.stringify(DEF)),JSON.parse(localStorage.getItem(KEY))||{});
+  s.goals=Object.assign({},DEF.goals,s.goals);return s} // objectif ajouté depuis : valeur par défaut
+  catch(e){return JSON.parse(JSON.stringify(DEF))}}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){alert('Stockage indisponible')}queueSync()}
 function today(){return iso(new Date())}
 function iso(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -430,9 +439,12 @@ function num(v){const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.'))
 /* Nombre affiché avec une virgule ; d = décimales, sinon tel quel */
 function virg(n,d){return (d===undefined?String(n):n.toFixed(d)).replace('.',',')}
 function sum(a,k){return a.reduce((x,m)=>x+(m[k]||0),0)}
+/* Fibres : absentes ou null = pas notées (repas d'avant leur ajout), à ne pas confondre avec 0 */
+function fibOf(l){const n=l.filter(m=>m.fib!=null);return n.length?sum(n,'fib'):null}
+function gr(v){return v===null?'—':Math.round(v)+' g'}
 function esc(s){return String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}
 /* espaces insécables : « 58 g gluc » ne se coupe jamais en deux */
-function macros(k,p,g,l){return [k+' kcal',p+' g prot',g+' g gluc',l+' g lip'].map(x=>x.replace(/ /g,'&nbsp;')).join(' · ')}
+function macros(k,p,g,l,f){return [k+' kcal',p+' g prot',g+' g gluc',l+' g lip'].concat(f==null?[]:Math.round(f)+' g fib').map(x=>x.replace(/ /g,'&nbsp;')).join(' · ')}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,8)}
 
 const ICON_X='<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>';
@@ -469,7 +481,7 @@ function render(){
   paintDot();
 }
 
-const GOALS=['prot','kcal','gluc','lip'];
+const GOALS=['prot','kcal','gluc','lip','fib'];
 function fillGoals(){GOALS.forEach(k=>{document.getElementById('s-'+k).value=S.goals[k]})}
 function goalsTouched(){return GOALS.some(k=>num(document.getElementById('s-'+k).value)!==S.goals[k])}
 
@@ -480,13 +492,15 @@ function ringSet(el,txt,val,goal){
 }
 function renderDay(){
   const list=S.days[cur]||[];
-  const p=sum(list,'prot'),k=sum(list,'kcal'),g=sum(list,'gluc'),l=sum(list,'lip');
+  const p=sum(list,'prot'),k=sum(list,'kcal'),g=sum(list,'gluc'),l=sum(list,'lip'),f=fibOf(list);
   ringSet('r-prot','t-prot',p,S.goals.prot);
   ringSet('r-kcal','t-kcal',k,S.goals.kcal);
   document.getElementById('g-prot').textContent='sur '+S.goals.prot+' g';
   document.getElementById('g-kcal').textContent='sur '+S.goals.kcal;
   document.getElementById('n-gluc').textContent=Math.round(g)+' g';
   document.getElementById('n-lip').textContent=Math.round(l)+' g';
+  document.getElementById('n-fib').textContent=list.length?gr(f):'0 g';
+  document.getElementById('b-fib').style.width=Math.min((f||0)/S.goals.fib*100,100)+'%';
   document.getElementById('b-gluc').style.width=Math.min(g/S.goals.gluc*100,100)+'%';
   document.getElementById('b-lip').style.width=Math.min(l/S.goals.lip*100,100)+'%';
   renderHabits();
@@ -495,7 +509,7 @@ function renderDay(){
   box.innerHTML=list.slice().sort((a,b)=>order[a.moment]-order[b.moment]).map(m=>
     '<div class="meal"><span class="tag">'+(m.moment==='snack'?'extra':m.moment)+'</span>'+
     '<button class="d" title="Modifier ce repas" onclick="openMeal(\''+m.id+'\')"><span class="n">'+esc(m.desc||'—')+'</span>'+
-    '<span class="m">'+macros(Math.round(m.kcal),Math.round(m.prot),Math.round(m.gluc),Math.round(m.lip))+'</span></button>'+
+    '<span class="m">'+macros(Math.round(m.kcal),Math.round(m.prot),Math.round(m.gluc),Math.round(m.lip),m.fib)+'</span></button>'+
     '<button class="del" aria-label="Supprimer ce repas" onclick="delMeal(\''+m.id+'\')">'+ICON_X+'</button></div>').join('')+
     '<div class="hint tip">Touche un repas pour le modifier</div>';
 }
@@ -513,11 +527,13 @@ function openMeal(id){
   document.getElementById('f-moment').value=m?m.moment:nowMoment();
   document.getElementById('f-desc').value=m?m.desc||'':'';
   MACROS.forEach(k=>{document.getElementById('f-'+k).value=m?m[k]||0:''});
+  document.getElementById('f-fib').value=m&&m.fib!=null?virg(m.fib):'';
   document.getElementById('dlg-meal').showModal();
 }
 function saveMeal(){
   const v={moment:document.getElementById('f-moment').value,desc:document.getElementById('f-desc').value.trim()};
   MACROS.forEach(k=>{v[k]=num(document.getElementById('f-'+k).value)});
+  const f=document.getElementById('f-fib').value.trim();v.fib=f?num(f):null;
   const list=S.days[mealDay]=S.days[mealDay]||[], i=mealId?list.findIndex(x=>x.id===mealId):-1;
   if(i>=0)list[i]=Object.assign({},list[i],v,{at:stamp(list[i].at)});
   else list.push(Object.assign({id:uid(),at:stamp()},v)); // ajout, ou repas supprimé ailleurs pendant la saisie
@@ -543,7 +559,7 @@ function habits(){
       if(!key||!(m.kcal>0))return;
       const h=by[key]=by[key]||{key:key,n:0,t:-1}, t=m.at||day;
       if(d>=from)h.n++;
-      if(t>=h.t){h.t=t;h.desc=desc;h.moment=m.moment;MACROS.forEach(k=>{h[k]=(m[k]||0)/f})}
+      if(t>=h.t){h.t=t;h.desc=desc;h.moment=m.moment;MACROS.forEach(k=>{h[k]=(m[k]||0)/f});h.fib=m.fib==null?null:m.fib/f}
     });
   });
   return Object.values(by).sort((a,b)=>b.n-a.n||b.t-a.t);
@@ -552,7 +568,7 @@ function habits(){
 function habitRow(h){
   const add=(q,c,t)=>'<button class="'+c+'" onclick="addHabit(\''+h.key+'\','+q+')"'+t;
   return '<div class="meal">'+add(1,'d',' title="Ajouter ce repas"><span class="n">')+esc(h.desc)+'</span>'+
-    '<span class="m">'+macros(Math.round(h.kcal),Math.round(h.prot),Math.round(h.gluc),Math.round(h.lip))+'</span></button>'+
+    '<span class="m">'+macros(Math.round(h.kcal),Math.round(h.prot),Math.round(h.gluc),Math.round(h.lip),h.fib)+'</span></button>'+
     add(.5,'q',' aria-label="Ajouter une demi-portion">½</button>')+add(2,'q',' aria-label="Ajouter une double portion">×2</button>')+'</div>';
 }
 function renderHabits(){
@@ -573,7 +589,7 @@ function addHabit(key,q){
   if(!h)return;
   // jour passé : l'heure actuelle ne veut rien dire, on reprend le moment habituel
   const d=cur, m={id:uid(),at:stamp(),moment:d===today()?nowMoment():h.moment,desc:h.desc+(q===1?'':q<1?' (½)':' (×2)')};
-  MACROS.forEach(k=>{m[k]=h[k]*q});
+  MACROS.forEach(k=>{m[k]=h[k]*q});m.fib=h.fib===null?null:h.fib*q;
   (S.days[d]=S.days[d]||[]).push(m);
   save();document.getElementById('dlg-hab').close();renderDay();
   toast(h.desc+(q===1?'':q<1?', demi-portion':', double portion')+' : '+Math.round(m.kcal)+' kcal',()=>{dropMeal(d,m.id);save();render()});
@@ -583,15 +599,16 @@ function addHabit(key,q){
 const CONSIGNE=`Tu notes mes repas pour mon appli de suivi. Je te dicte ce que j'ai mangé, avec parfois des hésitations ou des mots mal reconnus : comprends l'intention.
 
 Réponds uniquement avec une ligne par repas, exactement comme ces exemples, sans phrase avant ou après, sans total et sans tableau :
-midi | sandwich thon-œuf | 620 kcal | 48 p | 62 g | 18 l
-hier | soir | pâtes bolognaise | 780 kcal | 38 p | 95 g | 24 l
+midi | sandwich thon-œuf | 620 kcal | 48 p | 62 g | 18 l | 6 f
+hier | soir | pâtes bolognaise | 780 kcal | 38 p | 95 g | 24 l | 7 f
 poids | 79,4
 
 Règles :
 - Le moment est matin, midi, soir ou snack. Si je ne le précise pas, écris auto.
-- p, g et l sont les protéines, glucides et lipides en grammes, pour toute la portion mangée.
+- p, g, l et f sont les protéines, glucides, lipides et fibres en grammes, pour toute la portion mangée.
 - Si ce n'était pas aujourd'hui, commence la ligne par hier, avant-hier ou la date (21/12).
 - Regroupe sur une seule ligne tout ce que je mange au même moment, sauf les produits emballés. La description fait 8 mots maximum.
+- Si une étiquette n'indique pas les fibres, estime-les.
 - Si je ne donne pas les quantités, estime une portion courante sans me poser de question.
 - Si j'envoie la photo d'une étiquette, utilise ses chiffres, calculés pour la quantité que j'ai mangée. Sans précision de ma part, compte le paquet entier.
 - Si je cite une marque ou un produit précis sans photo, cherche ses valeurs sur internet. Si tu ne trouves pas le produit exact, prends le plus proche et ajoute « estimé » dans la description.
@@ -629,9 +646,9 @@ function dayOf(t){
 /* « 48 p », « 48 g prot », « P : 48 g »… => nom de la macro */
 function macroOf(cell){
   const w=' '+cell.toLowerCase().replace(/[^a-zà-ÿ]+/g,' ')+' ';
-  return /cal/.test(w)?'kcal':/ p | prot/.test(w)?'prot':/ l | lip| gras| mati/.test(w)?'lip':/ g | gluc/.test(w)?'gluc':'';
+  return /cal/.test(w)?'kcal':/ f | fib/.test(w)?'fib':/ p | prot/.test(w)?'prot':/ l | lip| gras| mati/.test(w)?'lip':/ g | gluc/.test(w)?'gluc':'';
 }
-function okMeal(m){return m.kcal>0&&m.kcal<=10000&&[m.prot,m.gluc,m.lip].every(x=>x>=0&&x<=1000)}
+function okMeal(m){return m.kcal>0&&m.kcal<=10000&&[m.prot,m.gluc,m.lip,m.fib||0].every(x=>x>=0&&x<=1000)}
 /* Lit la réponse de Claude : { meals, weights, bad: lignes douteuses, free: texte libre à vérifier } */
 function parseText(txt){
   const r={meals:[],weights:[],bad:[],free:false};
@@ -650,7 +667,7 @@ function parseText(txt){
     }
     let mo=c.length?momentOf(c[0]):null;
     if(mo||c.length>2&&macroOf(c[1])===''&&!/^\d/.test(c[1]))c.shift();
-    const m={moment:mo||nowMoment(),desc:(c.shift()||'').slice(0,200),kcal:0,prot:0,gluc:0,lip:0};
+    const m={moment:mo||nowMoment(),desc:(c.shift()||'').slice(0,200),kcal:0,prot:0,gluc:0,lip:0,fib:null};
     const nums=c.filter(x=>toNum(x)!==null), names=nums.map(macroOf);
     if(nums.length===4&&names.every(n=>!n))names.splice(0,4,...MACROS); // tableau sans unités
     nums.forEach((x,i)=>{if(names[i])m[names[i]]=toNum(x)});
@@ -665,12 +682,12 @@ function freeLine(line,r){
     const after=line.match(new RegExp('(?:'+w+')[a-zà-ÿ]*\\s*:\\s*('+NUM+')','i'));
     const before=line.match(new RegExp('('+NUM+')\\s*(?:g(?:rammes?)?\\s*)?(?:de |d.)?(?:'+w+')','i'));
     const m=after||before;return m?{v:toNum(m[1]),i:m.index}:null};
-  const k=get('k?cal'),p=get('prot'),g=get('gluc'),l=get('lip|matières grasses');
+  const k=get('k?cal'),p=get('prot'),g=get('gluc'),l=get('lip|matières grasses'),f=get('fib');
   if(!k||!(p||g||l))return;
-  const head=line.slice(0,Math.min(...[k,p,g,l].filter(Boolean).map(x=>x.i))).replace(/^(?:ce |le |au )/i,'');
+  const head=line.slice(0,Math.min(...[k,p,g,l,f].filter(Boolean).map(x=>x.i))).replace(/^(?:ce |le |au )/i,'');
   const mo=momentOf(head);
   const desc=(mo?head.replace(/^\S+/,''):head).replace(/^[\s,:-]+/,'').replace(/[\s,:(~≈-]*(?:environ|soit|=)?[\s,:(~≈-]*$/i,'').slice(0,200)||'repas';
-  const m={moment:mo||nowMoment(),desc:desc,kcal:k.v,prot:p?p.v:0,gluc:g?g.v:0,lip:l?l.v:0};
+  const m={moment:mo||nowMoment(),desc:desc,kcal:k.v,prot:p?p.v:0,gluc:g?g.v:0,lip:l?l.v:0,fib:f?f.v:null};
   if(okMeal(m)){r.meals.push({d:cur,m:m});r.free=true}
 }
 
@@ -698,7 +715,7 @@ function openPaste(t,msg){
   if(msg)document.getElementById('c-prev').textContent=msg;
   const d=document.getElementById('dlg-paste');if(!d.open)d.showModal();
 }
-function mealLine(x){return pretty(x.d)+', '+(x.m.moment==='snack'?'extra':x.m.moment)+' : '+x.m.desc+', '+Math.round(x.m.kcal)+' kcal, '+Math.round(x.m.prot)+' g prot, '+Math.round(x.m.gluc)+' g gluc, '+Math.round(x.m.lip)+' g lip'}
+function mealLine(x){return pretty(x.d)+', '+(x.m.moment==='snack'?'extra':x.m.moment)+' : '+x.m.desc+', '+Math.round(x.m.kcal)+' kcal, '+Math.round(x.m.prot)+' g prot, '+Math.round(x.m.gluc)+' g gluc, '+Math.round(x.m.lip)+' g lip'+(x.m.fib==null?'':', '+Math.round(x.m.fib)+' g fibres')}
 function previewPaste(){
   const t=document.getElementById('f-paste').value, r=parseText(t), out=[];
   r.meals.forEach(x=>out.push('✓ '+mealLine(x)));
@@ -822,14 +839,16 @@ function avgRange(ks,from,to){
 }
 
 /* ---------- stats ---------- */
-function dayTot(k){const l=S.days[k]||[];return{kcal:sum(l,'kcal'),prot:sum(l,'prot'),gluc:sum(l,'gluc'),lip:sum(l,'lip')}}
+function dayTot(k){const l=S.days[k]||[];return{kcal:sum(l,'kcal'),prot:sum(l,'prot'),gluc:sum(l,'gluc'),lip:sum(l,'lip'),fib:fibOf(l)}}
+function avgFib(d){const n=d.filter(x=>x.fib!==null);return n.length?sum(n,'fib')/n.length:null}
 function renderStats(){
   const ks=Object.keys(S.days).filter(k=>(S.days[k]||[]).length).sort();
   const last7=ks.filter(k=>k>shift(today(),-7)), m=last7.map(dayTot);
   const A=f=>last7.length?Math.round(m.reduce((a,x)=>a+x[f],0)/last7.length):0;
   document.getElementById('avg').innerHTML=
     cell('Calories / jour',A('kcal'),'var(--kcal)')+cell('Protéines / jour',A('prot')+' g','var(--prot)')+
-    cell('Glucides / jour',A('gluc')+' g','var(--gluc)')+cell('Lipides / jour',A('lip')+' g','var(--lip)');
+    cell('Glucides / jour',A('gluc')+' g','var(--gluc)')+cell('Lipides / jour',A('lip')+' g','var(--lip)')+
+    cell('Fibres / jour',gr(avgFib(m)),'var(--fib)');
   document.getElementById('weeks').innerHTML=group(ks,k=>{
     const d=new Date(k+'T12:00');d.setDate(d.getDate()-((d.getDay()+6)%7));return iso(d);},
     s=>'sem. du '+new Date(s+'T12:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'}))
@@ -850,7 +869,7 @@ function group(ks,keyf,labf){
     return '<div class="wrow" style="display:block">'+
       '<div class="row"><strong style="font-size:16px">'+labf(gk)+'</strong><span class="sub">'+wa+'</span></div>'+
       '<div class="m">'+
-      macros(av('kcal'),av('prot'),av('gluc'),av('lip'))+' ('+n+'&nbsp;j)</div></div>';
+      macros(av('kcal'),av('prot'),av('gluc'),av('lip'),avgFib(d))+' ('+n+'&nbsp;j)</div></div>';
   }).join('');
 }
 
@@ -859,7 +878,8 @@ function saveGoals(){
   S.goals={prot:num(document.getElementById('s-prot').value)||160,
            kcal:num(document.getElementById('s-kcal').value)||2100,
            gluc:num(document.getElementById('s-gluc').value)||220,
-           lip:num(document.getElementById('s-lip').value)||65};
+           lip:num(document.getElementById('s-lip').value)||65,
+           fib:num(document.getElementById('s-fib').value)||30};
   S.goalsAt=stamp(S.goalsAt);
   save();alert('Objectifs enregistrés');
 }
@@ -937,7 +957,7 @@ function canon(v){
   return JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)
     ?Object.keys(x).sort().reduce((o,n)=>{o[n]=x[n];return o},{}):x);
 }
-function sameGoals(x,y){return GOALS.every(k=>x[k]===y[k])}
+function sameGoals(x,y){return GOALS.every(k=>(x[k]??DEF.goals[k])===(y[k]??DEF.goals[k]))}
 /* a = cet appareil, b = l'autre côté. La modification la plus récente gagne ;
    sans date (anciennes données), b gagne, sauf si ses objectifs sont ceux par défaut.
    Une date dans weightsAt sans poids dans weights = pesée supprimée. */
