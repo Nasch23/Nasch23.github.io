@@ -1,6 +1,7 @@
 // Tests de la synchro Sèche : appareils simulés, faux GitHub. Voir SKILL.md.
 const path=require('path'),fs=require('fs'),vm=require('vm'),assert=require('assert');
-const src=fs.readFileSync(process.argv[2]||path.join(__dirname,'../../../seche/index.html'),'utf8').match(/<script>([\s\S]*)<\/script>/)[1];
+const html=fs.readFileSync(process.argv[2]||path.join(__dirname,'../../../seche/index.html'),'utf8');
+const src=html.match(/<script>([\s\S]*)<\/script>/)[1];
 const res=(status,j,t)=>({status,ok:status>=200&&status<300,json:async()=>j,text:async()=>t});
 function hub(){const h={text:null,rev:0,puts:0,gets:0,conflicts:0,big:false,hook:null};
  h.fetch=async(u,o)=>{ if(o.method==='PUT'){const b=JSON.parse(o.body);if(h.hook)await h.hook();
@@ -46,6 +47,9 @@ const T={
  async 'repas supprime ailleurs : la suppression gagne'(){const h=hub(),a=dev(h);await idle();a.run("S.days[cur]=[{id:'m1',moment:'midi',desc:'x',kcal:1}];save()");await idle();const b=dev(h);await idle();a.run("delMeal('m1')");b.run("openMeal('m1')");b.set('f-desc','y');b.run('saveMeal()');await idle();a.run('syncNow()');await idle();b.run('syncNow()');await idle();for(const d of[a,b])assert.equal(d.run('(S.days[cur]||[]).length'),0)},
  async 'fenetre ouverte a minuit : le repas reste au bon jour'(){const h=hub(),a=dev(h);await idle();const d=a.run('cur');a.run('openMeal()');a.set('f-desc','tard');a.clock.t=Date.now()+864e5;a.run('rollDay()');a.run('saveMeal()');assert.equal(a.run(`(S.days['${d}']||[]).length`),1);await idle()},
  async 'pesee passee ajoutee puis corrigee'(){const h=hub(),a=dev(h),b=dev(h);await idle();for(const v of['80,5','79.9']){a.run('openWeight(shift(today(),-3))');a.set('p-kg',v);a.run('saveWeightDlg()');await idle();b.run('syncNow()');await idle();assert.equal(b.run('S.weights[shift(today(),-3)]'),+v.replace(',','.'))}assert.equal(b.run('S.weights[today()]'),undefined)},
+ async 'virgule acceptee pour le poids et les repas'(){for(const i of['w-in','p-kg','f-kcal','f-prot','f-gluc','f-lip']){const t=html.match(new RegExp('<input id="'+i+'"[^>]*>'))[0];assert.match(t,/type="text"/);assert.match(t,/inputmode="decimal"/)}
+  const h=hub(),a=dev(h);await idle();a.set('w-in','79,8');a.run('saveWeight()');assert.equal(a.run('S.weights[today()]'),79.8);a.set('w-in','abc');a.run('saveWeight()');assert.equal(a.run('S.weights[today()]'),79.8);
+  a.run('openMeal()');a.set('f-desc','riz');a.set('f-kcal','1 250,5');a.set('f-prot','20,3');a.run('saveMeal()');assert.equal(a.run('S.days[cur][0].kcal'),1250.5);assert.equal(a.run('S.days[cur][0].prot'),20.3);await idle()},
  async 'pesee supprimee : ne revient pas'(){const h=hub(),a=dev(h);await idle();a.set('w-in','80');a.run('saveWeight()');await idle();const b=dev(h);await idle();assert.equal(b.run('S.weights[today()]'),80);a.run('openWeight(today())');a.run('delWeight()');await idle();b.run('syncNow()');await idle();a.run('syncNow()');await idle();
   for(const d of[a,b])assert.equal(d.run('S.weights[today()]'),undefined);assert.equal(Object.keys(h.data().weights).length,0);const n=h.puts;b.run('syncNow()');await idle();assert.equal(h.puts,n);
   b.set('w-in','81');b.run('saveWeight()');await idle();a.run('syncNow()');await idle();assert.equal(a.run('S.weights[today()]'),81)},

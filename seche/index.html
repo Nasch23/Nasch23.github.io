@@ -261,7 +261,7 @@
       </div>
       <label for="w-in">Pesée de ce matin (kg)</label>
       <div class="row" style="gap:8px">
-        <input id="w-in" type="number" step="0.1" inputmode="decimal" placeholder="79.8">
+        <input id="w-in" type="text" inputmode="decimal" autocomplete="off" placeholder="79,8">
         <button class="btn primary" onclick="saveWeight()">OK</button>
       </div>
       <div class="hint" style="margin-top:10px">À jeun, le matin, après être allé aux toilettes. C'est la moyenne sur la semaine qui compte, pas le chiffre du jour.</div>
@@ -363,10 +363,10 @@
   <label for="f-desc">Quoi (description courte)</label>
   <textarea id="f-desc" placeholder="spätzle + lardons, boîte de thon"></textarea>
   <div class="grid4">
-    <div><label for="f-kcal">kcal</label><input id="f-kcal" type="number" step="any" inputmode="decimal"></div>
-    <div><label for="f-prot">prot</label><input id="f-prot" type="number" step="any" inputmode="decimal"></div>
-    <div><label for="f-gluc">gluc</label><input id="f-gluc" type="number" step="any" inputmode="decimal"></div>
-    <div><label for="f-lip">lip</label><input id="f-lip" type="number" step="any" inputmode="decimal"></div>
+    <div><label for="f-kcal">kcal</label><input id="f-kcal" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="f-prot">prot</label><input id="f-prot" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="f-gluc">gluc</label><input id="f-gluc" type="text" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="f-lip">lip</label><input id="f-lip" type="text" inputmode="decimal" autocomplete="off"></div>
   </div>
   <div style="height:16px"></div>
   <button class="btn primary wide" id="m-ok" onclick="saveMeal()">Ajouter</button>
@@ -377,7 +377,7 @@
   <label for="p-date">Jour</label>
   <input id="p-date" type="date" onchange="fillWeight()">
   <label for="p-kg">Poids (kg)</label>
-  <input id="p-kg" type="number" step="any" inputmode="decimal" aria-describedby="p-err">
+  <input id="p-kg" type="text" inputmode="decimal" autocomplete="off" aria-describedby="p-err">
   <div class="err" id="p-err" role="alert"></div>
   <div style="height:16px"></div>
   <button class="btn primary wide" onclick="saveWeightDlg()">Enregistrer</button>
@@ -425,7 +425,8 @@ function pretty(s){const d=new Date(s+'T12:00');
   if(s===today())return "Aujourd'hui";
   if(s===shift(today(),-1))return 'Hier';
   return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});}
-function num(v){const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?0:n}
+/* Champs décimaux en type="text" : type="number" refuse la virgule selon la langue du navigateur */
+function num(v){const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isNaN(n)?0:n}
 function sum(a,k){return a.reduce((x,m)=>x+(m[k]||0),0)}
 function esc(s){return String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}
 /* espaces insécables : « 58 g gluc » ne se coupe jamais en deux */
@@ -752,7 +753,7 @@ const KG_ERR='Entre un poids entre 20 et 300 kg.';
 function setWeight(d,v){S.weights[d]=v;S.weightsAt[d]=stamp(S.weightsAt[d]);save();renderWeight()}
 function okKg(v){return v>=20&&v<=300}
 function saveWeight(){
-  const v=num(document.getElementById('w-in').value); if(!v)return;
+  const t=document.getElementById('w-in').value.trim(), v=num(t); if(!t)return;
   if(!okKg(v)){alert(KG_ERR);return}
   document.getElementById('w-in').value='';setWeight(today(),v);
 }
