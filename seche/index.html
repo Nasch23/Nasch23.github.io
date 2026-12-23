@@ -427,6 +427,8 @@ function pretty(s){const d=new Date(s+'T12:00');
   return d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'});}
 /* Champs décimaux en type="text" : type="number" refuse la virgule selon la langue du navigateur */
 function num(v){const n=parseFloat(String(v).replace(/\s/g,'').replace(',','.'));return isNaN(n)?0:n}
+/* Nombre affiché avec une virgule ; d = décimales, sinon tel quel */
+function virg(n,d){return (d===undefined?String(n):n.toFixed(d)).replace('.',',')}
 function sum(a,k){return a.reduce((x,m)=>x+(m[k]||0),0)}
 function esc(s){return String(s).replace(/[<>&]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;'}[c]))}
 /* espaces insécables : « 58 g gluc » ne se coupe jamais en deux */
@@ -700,7 +702,7 @@ function mealLine(x){return pretty(x.d)+', '+(x.m.moment==='snack'?'extra':x.m.m
 function previewPaste(){
   const t=document.getElementById('f-paste').value, r=parseText(t), out=[];
   r.meals.forEach(x=>out.push('✓ '+mealLine(x)));
-  r.weights.forEach(x=>out.push('✓ '+pretty(x.d)+', poids : '+x.kg+' kg'));
+  r.weights.forEach(x=>out.push('✓ '+pretty(x.d)+', poids : '+virg(x.kg)+' kg'));
   r.bad.forEach(x=>out.push('Pas compris, sera ignoré : '+x));
   if(t.trim()&&!out.length)out.push('Aucun repas reconnu pour l\'instant.');
   document.getElementById('c-prev').textContent=out.join('\n');
@@ -766,7 +768,7 @@ function openWeight(d){
 /* Affiche la pesée du jour choisi, sans effacer un poids déjà tapé pour un jour vide */
 function fillWeight(){
   const w=S.weights[document.getElementById('p-date').value], e=document.getElementById('p-kg');
-  if(w)e.value=kgFilled=String(w);
+  if(w)e.value=kgFilled=virg(w);
   else if(e.value===kgFilled)e.value=kgFilled='';
   document.getElementById('p-ttl').textContent=w?'Modifier la pesée':'Ajouter une pesée';
   document.getElementById('p-del').style.display=w?'':'none';
@@ -791,11 +793,11 @@ function renderWeight(){
     document.getElementById('w-now').textContent='—';document.getElementById('w-when').textContent='aucune pesée';
     document.getElementById('w-delta').textContent='—';document.getElementById('w-delta').className='delta';return}
   const last=ks[ks.length-1];
-  document.getElementById('w-now').textContent=S.weights[last].toFixed(1)+' kg';
+  document.getElementById('w-now').textContent=virg(S.weights[last],1)+' kg';
   document.getElementById('w-when').textContent=pretty(last).toLowerCase();
   const a=avgRange(ks,0,7), b=avgRange(ks,7,14), d=document.getElementById('w-delta');
   if(a!==null&&b!==null){const diff=a-b;
-    d.textContent=(diff>0?'+':'')+diff.toFixed(2)+' kg / sem';
+    d.textContent=(diff>0?'+':'')+virg(diff,2)+' kg / sem';
     d.className='delta '+(diff<0?'dn':diff>0?'up':'');
   }else{d.textContent='—';d.className='delta'}
   const recent=ks.slice(-30), vals=recent.map(k=>S.weights[k]);
@@ -810,7 +812,7 @@ function renderWeight(){
     '<polyline points="'+line+'" fill="none" stroke="var(--amber)" stroke-width="2.5" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>'+
     pts.map(p=>'<path d="M'+p[0].toFixed(1)+' '+p[1].toFixed(1)+'h.01" stroke="var(--cream)" stroke-width="6" stroke-linecap="round" vector-effect="non-scaling-stroke"/>').join('');
   document.getElementById('w-list').innerHTML=ks.slice(-12).reverse().map(k=>
-    '<button class="wrow" title="Modifier cette pesée" onclick="openWeight(\''+esc(k)+'\')"><span>'+pretty(k)+'</span><span>'+S.weights[k].toFixed(1)+' kg</span></button>').join('')+
+    '<button class="wrow" title="Modifier cette pesée" onclick="openWeight(\''+esc(k)+'\')"><span>'+pretty(k)+'</span><span>'+virg(S.weights[k],1)+' kg</span></button>').join('')+
     '<div class="hint tip">Touche une pesée pour la modifier</div>';
 }
 function avgRange(ks,from,to){
@@ -844,7 +846,7 @@ function group(ks,keyf,labf){
   return Object.keys(g).sort().reverse().slice(0,12).map(gk=>{
     const d=g[gk].map(dayTot), n=d.length, av=f=>Math.round(d.reduce((a,x)=>a+x[f],0)/n);
     const w=g[gk].map(k=>S.weights[k]).filter(Boolean);
-    const wa=w.length?(w.reduce((a,b)=>a+b,0)/w.length).toFixed(1)+' kg':'—';
+    const wa=w.length?virg(w.reduce((a,b)=>a+b,0)/w.length,1)+' kg':'—';
     return '<div class="wrow" style="display:block">'+
       '<div class="row"><strong style="font-size:16px">'+labf(gk)+'</strong><span class="sub">'+wa+'</span></div>'+
       '<div class="m">'+

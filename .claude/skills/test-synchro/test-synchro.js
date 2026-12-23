@@ -50,6 +50,10 @@ const T={
  async 'virgule acceptee pour le poids et les repas'(){for(const i of['w-in','p-kg','f-kcal','f-prot','f-gluc','f-lip']){const t=html.match(new RegExp('<input id="'+i+'"[^>]*>'))[0];assert.match(t,/type="text"/);assert.match(t,/inputmode="decimal"/)}
   const h=hub(),a=dev(h);await idle();a.set('w-in','79,8');a.run('saveWeight()');assert.equal(a.run('S.weights[today()]'),79.8);a.set('w-in','abc');a.run('saveWeight()');assert.equal(a.run('S.weights[today()]'),79.8);
   a.run('openMeal()');a.set('f-desc','riz');a.set('f-kcal','1 250,5');a.set('f-prot','20,3');a.run('saveMeal()');assert.equal(a.run('S.days[cur][0].kcal'),1250.5);assert.equal(a.run('S.days[cur][0].prot'),20.3);await idle()},
+ async 'poids affiche avec une virgule, garde en nombre'(){const h=hub(),a=dev(h);await idle();a.run("S.weights[shift(today(),-8)]=80.5;S.days[today()]=[{id:'1',moment:'midi',desc:'riz',kcal:1}]");a.set('w-in','79.8');a.run('saveWeight();renderStats()');
+  assert.equal(a.els['w-now'].textContent,'79,8 kg');assert.equal(a.els['w-delta'].textContent,'-0,70 kg / sem');assert.match(a.els['w-list'].innerHTML,/79,8 kg/);assert.match(a.els['weeks'].innerHTML,/79,8 kg/);
+  a.run('openWeight(today())');assert.equal(a.els['p-kg'].value,'79,8');a.run('saveWeightDlg()');assert.strictEqual(a.run('S.weights[today()]'),79.8);
+  a.run('openWeight(shift(today(),-1))');assert.equal(a.els['p-kg'].value,'');await idle()},
  async 'pesee supprimee : ne revient pas'(){const h=hub(),a=dev(h);await idle();a.set('w-in','80');a.run('saveWeight()');await idle();const b=dev(h);await idle();assert.equal(b.run('S.weights[today()]'),80);a.run('openWeight(today())');a.run('delWeight()');await idle();b.run('syncNow()');await idle();a.run('syncNow()');await idle();
   for(const d of[a,b])assert.equal(d.run('S.weights[today()]'),undefined);assert.equal(Object.keys(h.data().weights).length,0);const n=h.puts;b.run('syncNow()');await idle();assert.equal(h.puts,n);
   b.set('w-in','81');b.run('saveWeight()');await idle();a.run('syncNow()');await idle();assert.equal(a.run('S.weights[today()]'),81)},
